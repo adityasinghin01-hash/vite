@@ -21,7 +21,7 @@ Updated 2026-12-26 17:54 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Tested patch delivered to Aditya in Dot chat as `xarray-issue-9261.patch`. No xarray fork found in the account; no upstream PR opened.
 
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
-- Draft at `6db7e5c` when checked; all four Windows jobs fail the same LF-only assertion in `test_quote_nonnumeric_roundtrip_missing`. Explicit `lineterminator="\\n"` on the fixture's `to_csv` call is the proposed correction.
+- Draft at `6db7e5c` when checked; all four Windows jobs fail the same LF-only assertion in `test_quote_nonnumeric_roundtrip_missing`. Explicit `lineterminator="\n"` on the fixture's `to_csv` call is the proposed correction.
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
 
 ## Needs Aditya
