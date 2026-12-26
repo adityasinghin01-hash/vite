@@ -1,0 +1,101 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bb08bb6..e07d2a2 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ ### Deprecated
+ ### Removed
+ ### Fixed
++
++- `quint test --match` accepts the qualified names printed for failed tests in instantiated modules, while preserving unqualified matching (#1186)
++
+ ### Security
+ 
+ ## v0.35.1 -- 2026-12-23
+diff --git a/quint/integration-tests/runtime/typescript/test.md b/quint/integration-tests/runtime/typescript/test.md
+index 94505e1..56e800d 100644
+--- a/quint/integration-tests/runtime/typescript/test.md
++++ b/quint/integration-tests/runtime/typescript/test.md
+@@ -650,3 +650,39 @@ exit "${status:-0}"
+ ```
+ {"explanation":"no tests matched --match 'doesNotExist'. By default, quint test runs definitions whose names end with \"Test\". Use --match to select other names (for example, --match '.*')","passed":[],"failed":[],"ignored":[]}
+ ```
++
++### Match a test by its reported qualified name
++
++Regression test for [#1186](https://github.com/quint-co/quint/issues/1186).
++The failure message's `--match` should select the failing instance, not both
++instances of the test. Unqualified name matching should still work.
++
++<!-- !test exit 1 -->
++<!-- !test in rerun a failing instance -->
++```
++quint test --backend=typescript --main=Extra --seed=1 --out=instance-match-all.json ./testFixture/instanceTestMatch.qnt || true
++name=$(jq -r '.failed[0]' instance-match-all.json)
++quint test --backend=typescript --main=Extra --seed=1 --match="$name" --out=instance-match-rerun.json ./testFixture/instanceTestMatch.qnt || status=$?
++jq -c '{passed, failed}' instance-match-rerun.json
++rm instance-match-all.json instance-match-rerun.json
++exit "${status:-0}"
++```
++
++<!-- !test out rerun a failing instance -->
++```
++{"passed":[],"failed":["Extra::Failing::CoreTest"]}
++```
++
++<!-- !test exit 1 -->
++<!-- !test in match unqualified names -->
++```
++quint test --backend=typescript --main=Extra --seed=1 --match='^CoreTest$' --out=instance-match-short.json ./testFixture/instanceTestMatch.qnt || status=$?
++jq -c '{passed, failed}' instance-match-short.json
++rm instance-match-short.json
++exit "${status:-0}"
++```
++
++<!-- !test out match unqualified names -->
++```
++{"passed":["Extra::Passing::CoreTest"],"failed":["Extra::Failing::CoreTest"]}
++```
+diff --git a/quint/src/cliCommands.ts b/quint/src/cliCommands.ts
+index 377e0b4..508921c 100644
+--- a/quint/src/cliCommands.ts
++++ b/quint/src/cliCommands.ts
+@@ -50,6 +50,8 @@ import { isDeepStrictEqual as isEqual } from 'node:util'
+ import { Maybe, just, none } from '@sweet-monads/maybe'
+ import { compileToTlaplus } from './compileToTlaplus'
+ import { Evaluator } from './runtime/impl/evaluator'
++import { nameWithNamespaces } from './runtime/impl/builder'
++import { List } from 'immutable'
+ import { NameResolver } from './names/resolver'
+ import { convertInit } from './ir/initToPredicate'
+ import { findTlaplusNameCollisions } from './tlaplusNames'
+@@ -382,7 +384,13 @@ export async function runTests(prev: TypecheckedStage): Promise<CLIProcedure<Tes
+ 
+   const testDefs = Array.from(prev.resolver.collector.definitionsByModule.get(mainName)!.values())
+     .flat()
+-    .filter(d => d.kind === 'def' && options.testMatch(d.name))
++    // Accept the qualified name printed by the evaluator in addition to the
++    // unqualified name, so the failure's rerun hint selects the same instance.
++    .filter(
++      d =>
++        d.kind === 'def' &&
++        (options.testMatch(d.name) || options.testMatch(nameWithNamespaces(d.name, List(d.namespaces))))
++    )
+ 
+   // An empty selection used to print only the module name and exit 0, so CI
+   // could not tell a passing suite from one that selected nothing (#2056).
+diff --git a/quint/testFixture/instanceTestMatch.qnt b/quint/testFixture/instanceTestMatch.qnt
+new file mode 100644
+index 0000000..23e56b0
+--- /dev/null
++++ b/quint/testFixture/instanceTestMatch.qnt
+@@ -0,0 +1,9 @@
++module Core {
++  const x: int
++  run CoreTest = x == 1
++}
++
++module Extra {
++  import Core(x = 1) as Passing
++  import Core(x = 2) as Failing
++}
