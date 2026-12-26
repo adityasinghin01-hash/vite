@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-26 23:47 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-27 00:40 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
@@ -59,6 +59,14 @@ Updated 2026-12-26 23:47 IST by ChatGPT Dot (AI assistant, not a human-authored 
 ### Quint — [#1488](https://github.com/quint-co/quint/issues/1488), investigation only
 - Reproduced QNT099 on the same pristine main commit. The current call-graph calculation makes the instance depend on itself when the constant override refers to a constructor imported by that same instance. An exploratory self-edge removal made typechecking pass but the real evaluator subsequently failed with a stack overflow; that change was reverted and **must not be submitted**. A separate type module imported by both modules (the issue's documented workaround) passed typechecking and one real TypeScript evaluator test. No patch retained; a robust language/instantiation change is larger than a small fix.
 
+### Sphinx — [#13904](https://github.com/sphinx-doc/sphinx/issues/13904)
+- Base: `456bf308c6fdf530a7f3e03098462470381bca93` (upstream master, development 9.3.0). Open bug with an independent user confirmation. Read the live issue header and activity: no assignee or upstream claim/PR, only downstream workarounds. A live open-PR search for "default role" returned #8313, which is unrelated C-domain name resolution. Recent independent bug fix #14797 merged within two days. Sphinx's [AI policy](https://github.com/sphinx-doc/sphinx/blob/master/doc/internals/ai-policy.rst) permits AI-assisted code but requires disclosure, human review, and **human submission** of the PR; no agent-generated public communication.
+- Reproduced the reported `SphinxError: cannot determine default role!` on current master with two source documents: first sets `.. default-role:: any`, second contains plain interpreted text. The parser stopped entering the existing default-role cleanup context when no global `default_role` config was set, letting the first document's role leak into later documents. For the `py:class` role the same leak silently produces the wrong node instead of a crash. Always enter the existing context so a document-local role is cleared after parsing; keep configured roles and valid directive behavior. This fixes the reproduced cross-document leak, not arbitrary invalid markup or all possible sources of the error. Added three regression cases (`any`, `py:class`, `pep`) and a changelog entry.
+- Python 3.13.5, Docutils 0.23.2. Focused `python -m pytest -q tests/test_markup/test_markup.py -k default_role`: **3 failed, 2 passed before**; **5 passed after**. A real `sphinx-build -E -b dummy` reproduction went from exit 2 to exit 0 (the first intentionally unresolved reference still emits an ordinary warning). Ruff 0.17.1 check and format check passed on affected files; Git diff check and forward/reverse apply checks passed.
+- Broader `python -m pytest -q tests/test_markup tests/test_directives tests/test_util tests/test_builders tests/test_roles.py tests/test_application.py`: **1,180 passed, 22 skipped, 1 failed**. The identical suite on pristine base has **1,177 passed, 22 skipped, the same 1 failure** (`test_add_source_parser`, unrelated extra `.md` source suffix, before a document is parsed).
+- Additional `python -m pytest -q tests/test_ext_autodoc tests/test_ext_autosummary tests/test_domains tests/test_ext_intersphinx tests/test_transforms tests/test_application.py`: **627 passed, 1 failed** (`test_cython`). Retrying that test with a writable temporary HOME exposed missing Python 3.13 development header `Python.h`; pristine base reproduced the identical compiler failure. Do not claim a fully green suite or full CI run. Full cross-platform, optional tooling and remaining test groups unrun.
+- Tested code-only handoff: [sphinx-issue-13904.patch](./sphinx-issue-13904.patch) (3,592 bytes, SHA-256 `58d9f3397faaa86d0ebb0d2f2c0da2cfc664d05222bc4d8e6438a61530cae910`); patch commit `231fbc83eaab8afff1b3f6f9a926f942b2e2ab33`. Exact content re-read and verified. No existing Sphinx fork found; no upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
+
 ## Existing PR status (read-only)
 
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
@@ -66,6 +74,8 @@ Updated 2026-12-26 23:47 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
 
 ## Needs Aditya
+
+- **Sphinx:** personally review and understand the #13904 patch, verify remaining checks in a suitable environment and disclose AI assistance. Sphinx requires the human contributor to submit any PR themselves; Dot must not submit one.
 
 - **Quint:** personally review the #1186 draft and confirm the remaining required checks in an appropriate environment before any submission. No approval to open a PR has been given.
 
