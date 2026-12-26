@@ -1,0 +1,64 @@
+diff --git a/doc/whats-new.rst b/doc/whats-new.rst
+index 5510180..c290eca 100644
+--- a/doc/whats-new.rst
++++ b/doc/whats-new.rst
+@@ -117,6 +117,9 @@ Deprecations
+ 
+ Bug Fixes
+ ~~~~~~~~~
++- :py:meth:`DataArray.interp` and :py:meth:`Dataset.interp` now accept
++  ``fill_value="extrapolate"`` for interpolation combining independent and
++  coupled dimensions (:issue:`9261`).
+ - :py:meth:`Dataset.interpolate_na`, :py:meth:`Dataset.ffill`,
+   :py:meth:`Dataset.bfill`, :py:meth:`Dataset.polyfit`,
+   :py:meth:`Dataset.curvefit` and arithmetic with a ``dict`` no longer raise
+diff --git a/xarray/core/missing.py b/xarray/core/missing.py
+index 5f5e2c4..2080500 100644
+--- a/xarray/core/missing.py
++++ b/xarray/core/missing.py
+@@ -557,6 +557,10 @@ def _get_interpolator_nd(
+         # scipy's spline solver rejects data with any NaN
+         kwargs.update(method="linear" if method == "slinear" else method)
+         kwargs.setdefault("bounds_error", False)
++        # interpn uses None for extrapolation, unlike interp1d.
++        fill_value = kwargs.get("fill_value")
++        if isinstance(fill_value, str) and fill_value == "extrapolate":
++            kwargs["fill_value"] = None
+         interp_class = _import_interpolant("interpn", method)
+     else:
+         raise ValueError(
+diff --git a/xarray/tests/test_interp.py b/xarray/tests/test_interp.py
+index fcc2d54..20c7794 100644
+--- a/xarray/tests/test_interp.py
++++ b/xarray/tests/test_interp.py
+@@ -1163,6 +1163,30 @@ def test_interp1d_bounds_error() -> None:
+     da.interp(time=3.5)
+ 
+ 
++@requires_scipy
++def test_interp_mixed_dimensions_extrapolate(use_dask: bool) -> None:
++    # GH#9261: the coupled x/y coordinates use interpn, while z uses interp1d.
++    grid = np.arange(3.0)
++    da = xr.DataArray(
++        grid[:, None, None] + 2 * grid[None, :, None] + 3 * grid[None, None, :],
++        dims=("x", "y", "z"),
++        coords={dim: grid for dim in ("x", "y", "z")},
++    )
++    if use_dask:
++        da = da.chunk({"x": 2, "y": 2, "z": 2})
++
++    xi = xr.DataArray([-0.5, 1.0, 2.5], dims="points")
++    yi = xr.DataArray([0.5, 1.0, 1.5], dims="points")
++    zi = np.array([-0.5, 1.0, 2.5])
++    actual = da.interp(x=xi, y=yi, z=zi, kwargs={"fill_value": "extrapolate"})
++    expected = xr.DataArray(
++        xi.values[:, None] + 2 * yi.values[:, None] + 3 * zi[None, :],
++        dims=("points", "z"),
++        coords={"x": xi, "y": yi, "z": zi},
++    )
++    assert_allclose(actual, expected)
++
++
+ @requires_scipy
+ @pytest.mark.parametrize(
+     "x, expect_same_attrs",
