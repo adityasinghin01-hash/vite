@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-26 18:03 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-26 18:10 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Completed / verified
 
@@ -20,6 +20,13 @@ Updated 2026-12-26 18:03 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - `python -m pytest -q xarray/tests/test_interp.py`: 252 passed, 6 skipped, 1 xfailed. `git diff --check` passed.
 - Tested patch preserved on this branch: [xarray-issue-9261.patch](./xarray-issue-9261.patch) (2,535 bytes; SHA-256 `4f235d0d12fc09364254552e05cf2d07e070af7985907f9d292a7dda4194f293`). Apply to the upstream base above. Patch commit on status branch: `45224d911413cedf9cca130030bb12fda3abc13a`. No xarray fork found in the account; no upstream PR opened.
 
+### Dask — [#12172](https://github.com/dask/dask/issues/12172)
+- Upstream base `b1e40047e49b0153ed2273a0614e5d418879ed50`. Open, confirmed issue; no competing linked PR found when checked. Dask's [development guidelines](https://dask.pydata.org/en/stable/develop.html) permit AI-assisted draft code with human review.
+- Reproduced incorrect Boolean Series output when filtering a DataFrame using an `astype(bool)` predicate, including chained string conversion. Filter pushdown was rewriting the predicate operand rather than the filtered frame. Added an identity guard in `is_filter_pushdown_available` and four regression cases (one/two partitions, direct/chained cast).
+- Regression cases: 4 failed on unmodified implementation; all 4 passed after change. Broader selection across collection, predicate pushdown, merge, shuffle and repartition tests: 42 passed, 3,106 deselected. `git diff --check` and reverse patch check passed.
+- Test command (with Dask dependencies available): `python -m pytest -o addopts='' dask/dataframe/dask_expr/tests/{test_collection.py,test_predicate_pushdown.py,test_merge.py,test_shuffle.py,test_repartition.py} -k 'filter or predicate or astype' -q`. Local test environment disabled unrelated auto-loaded plugins and ignored their missing-config warning.
+- Tested patch: [dask-issue-12172.patch](./dask-issue-12172.patch) (1,658 bytes, SHA-256 `0def92ef2d5521bfff5bb66442af63470a004e344688b737c582c819937417c8`). Apply to base above; patch commit on status branch `ef0d00fc4a364a0eae1e51f23615ca7cb2b69193`. AI-generated, not personally reviewed by Aditya. No upstream PR, issue, or comment was posted.
+
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
 - Draft at `6db7e5c` when checked; all four Windows jobs fail the same LF-only assertion in `test_quote_nonnumeric_roundtrip_missing`. Explicit `lineterminator="\n"` on the fixture's `to_csv` call is the proposed correction.
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
@@ -29,6 +36,8 @@ Updated 2026-12-26 18:03 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
 - **xarray:** if proceeding, review the tested patch and arrange the fork/branch; do not open an upstream PR without Aditya's approval and personal understanding.
+
+- **Dask:** review the tested patch and verify it against current upstream before any submission; explicit Aditya approval required for any PR.
 
 ## Coordination
 Only write this status branch for handoff updates. Do not impersonate Aditya, touch his pandas PR, open PRs/issues or submit comments without his explicit yes. No force pushes. Aditya asked Dot to continue work independently and record progress here; do not contact or trigger Claude directly until Aditya requests it.
