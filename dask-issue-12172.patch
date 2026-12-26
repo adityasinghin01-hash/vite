@@ -1,0 +1,39 @@
+diff --git a/dask/dataframe/dask_expr/_expr.py b/dask/dataframe/dask_expr/_expr.py
+index 7486adb..d99f6c4 100644
+--- a/dask/dataframe/dask_expr/_expr.py
++++ b/dask/dataframe/dask_expr/_expr.py
+@@ -4042,6 +4042,10 @@ def plain_column_projection(expr, parent, dependents, additional_columns=None):
+ 
+ 
+ def is_filter_pushdown_available(expr, parent, dependents, allow_reduction=True):
++    # Push down through the filtered frame, not through the predicate itself.
++    if expr._name != parent.frame._name:
++        return False
++
+     parents = [x() for x in dependents[expr._name] if x() is not None]
+     filters = {e._name for e in parents if isinstance(e, Filter)}
+     if len(filters) != 1:
+diff --git a/dask/dataframe/dask_expr/tests/test_collection.py b/dask/dataframe/dask_expr/tests/test_collection.py
+index 2b72b35..cb9106d 100644
+--- a/dask/dataframe/dask_expr/tests/test_collection.py
++++ b/dask/dataframe/dask_expr/tests/test_collection.py
+@@ -2585,6 +2585,19 @@ def test_astype_filter_pushdown(df, pdf):
+     assert_eq(result, expected)
+ 
+ 
++@pytest.mark.parametrize("npartitions", [1, 2])
++@pytest.mark.parametrize("as_string", [False, True])
++def test_astype_as_filter_predicate(npartitions, as_string):
++    pdf = pd.DataFrame({"c0": [0, 1]})
++    df = from_pandas(pdf, npartitions=npartitions)
++    pdf_mask = pdf.c0
++    df_mask = df.c0
++    if as_string:
++        pdf_mask = pdf_mask.astype(str)
++        df_mask = df_mask.astype(str)
++    assert_eq(df[df_mask.astype(bool)], pdf[pdf_mask.astype(bool)])
++
++
+ @pytest.mark.filterwarnings("error")
+ def test_warn_annotations():
+     from_pandas(pd.DataFrame({"a": [1, 2, 3]}), npartitions=2)
