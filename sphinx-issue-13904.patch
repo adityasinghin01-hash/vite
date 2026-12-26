@@ -1,0 +1,92 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 22d9032..2c299ce 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -16,6 +16,9 @@ Features added
+ Bugs fixed
+ ----------
+ 
++* #13904: Prevent a document's default interpreted text role from affecting
++  subsequent documents when no default role is configured.
++
+ * #14797: Add missing hyphen to CVE and CWE role formats.
+   Patch by Hugo van Kemenade
+ * #14822: LaTeX: duplicate destination warnings for wrapped long
+diff --git a/sphinx/util/docutils.py b/sphinx/util/docutils.py
+index cf7018b..d636fbf 100644
+--- a/sphinx/util/docutils.py
++++ b/sphinx/util/docutils.py
+@@ -5,7 +5,7 @@
+ import os
+ import re
+ import warnings
+-from contextlib import contextmanager, nullcontext
++from contextlib import contextmanager
+ from copy import copy
+ from pathlib import Path
+ from typing import TYPE_CHECKING
+@@ -862,7 +862,7 @@ def _parse_str_to_doctree(
+     content: str,
+     *,
+     filename: Path,
+-    default_role: str = '',
++    default_role: str | None = None,
+     default_settings: Mapping[str, Any],
+     env: BuildEnvironment,
+     events: EventManager | None = None,
+@@ -897,11 +897,12 @@ def _parse_str_to_doctree(
+     # https://github.com/sphinx-doc/sphinx/issues/13713
+     transformer.components['writer'] = _DummyWriter()  # type: ignore[index]
+ 
+-    if default_role:
+-        default_role_cm = rst.default_role(env.current_document.docname, default_role)
+-    else:
+-        default_role_cm = nullcontext()  # type: ignore[assignment]
+-    with sphinx_domains(env), default_role_cm:
++    # Even without a configured default, a document can set its own role.
++    # Always unregister it after parsing to avoid leaking it into the next document.
++    with (
++        sphinx_domains(env),
++        rst.default_role(env.current_document.docname, default_role),
++    ):
+         # TODO: Move the stanza below to Builder.read_doc(), within
+         #       a sphinx_domains() context manager.
+         #       This will require changes to IntersphinxDispatcher and/or
+diff --git a/sphinx/util/rst.py b/sphinx/util/rst.py
+index b96ede9..e6e01ed 100644
+--- a/sphinx/util/rst.py
++++ b/sphinx/util/rst.py
+@@ -63,7 +63,7 @@ def heading(env: Environment, text: str, level: int = 1) -> str:
+ 
+ 
+ @contextmanager
+-def default_role(docname: str, name: str) -> Generator[None]:
++def default_role(docname: str, name: str | None) -> Generator[None]:
+     if name:
+         dummy_reporter = Reporter('', 4, 4)
+         role_fn, _ = roles.role(name, english, 0, dummy_reporter)  # type: ignore[arg-type]
+diff --git a/tests/test_markup/test_markup.py b/tests/test_markup/test_markup.py
+index 4fdc9bc..88433cf 100644
+--- a/tests/test_markup/test_markup.py
++++ b/tests/test_markup/test_markup.py
+@@ -803,3 +803,20 @@ def test_default_role2(app: SphinxTestApp) -> None:
+     assert_node(extract_node(doctree, 0, 1), nodes.paragraph)
+     assert_node(extract_node(doctree, 0, 1, 0), nodes.inline, classes=['guilabel'])
+     assert_node(extract_node(doctree, 0, 1, 1), nodes.Text)
++
++
++@pytest.mark.sphinx('dummy', testroot='_blank')
++@pytest.mark.parametrize('role', ['any', 'py:class', 'pep'])
++def test_default_role_does_not_leak_between_documents(
++    app: SphinxTestApp, role: str
++) -> None:
++    (app.srcdir / 'index.rst').write_text(
++        f'.. default-role:: {role}\n\n`8`\n\n.. toctree::\n\n   z\n',
++        encoding='utf8',
++    )
++    (app.srcdir / 'z.rst').write_text('`OK` button\n', encoding='utf8')
++
++    app.build(force_all=True)
++
++    doctree = app.env.get_doctree('z')
++    assert_node(extract_node(doctree, 0, 0), nodes.title_reference)
