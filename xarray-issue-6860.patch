@@ -1,0 +1,87 @@
+diff --git a/doc/whats-new.rst b/doc/whats-new.rst
+index 5510180..548e384 100644
+--- a/doc/whats-new.rst
++++ b/doc/whats-new.rst
+@@ -117,6 +117,9 @@ Deprecations
+ 
+ Bug Fixes
+ ~~~~~~~~~
++- :py:func:`align` with ``join="override"`` now preserves each object's own
++  index coordinate attributes and encoding when replacing index values
++  (:issue:`6860`).
+ - :py:meth:`Dataset.interpolate_na`, :py:meth:`Dataset.ffill`,
+   :py:meth:`Dataset.bfill`, :py:meth:`Dataset.polyfit`,
+   :py:meth:`Dataset.curvefit` and arithmetic with a ``dict`` no longer raise
+diff --git a/xarray/structure/alignment.py b/xarray/structure/alignment.py
+index f8b9391..15e5c4a 100644
+--- a/xarray/structure/alignment.py
++++ b/xarray/structure/alignment.py
+@@ -544,13 +544,18 @@ class Aligner[T_Alignable: Alignable]:
+             new_indexes = {}
+             new_variables = {}
+             matching_indexes = self.objects_matching_indexes[i + 1]
++            matching_index_vars = self.objects_matching_index_vars[i + 1]
+ 
+             for key, aligned_idx in self.aligned_indexes.items():
+                 obj_idx = matching_indexes.get(key)
+                 if obj_idx is not None:
+                     for name, var in self.aligned_index_vars[key].items():
+                         new_indexes[name] = aligned_idx
+-                        new_variables[name] = var.copy(deep=self.copy)
++                        new_var = var.copy(deep=self.copy)
++                        old_var = matching_index_vars[key][name]
++                        new_var.attrs = old_var.attrs
++                        new_var.encoding = old_var.encoding
++                        new_variables[name] = new_var
+ 
+             objects[i + 1] = obj._overwrite_indexes(new_indexes, new_variables)
+ 
+diff --git a/xarray/tests/test_dataset.py b/xarray/tests/test_dataset.py
+index c1a5a81..e776013 100644
+--- a/xarray/tests/test_dataset.py
++++ b/xarray/tests/test_dataset.py
+@@ -2913,6 +2913,44 @@ class TestDataset:
+         assert ds.x.attrs == {"units": "m"}
+         assert ds_noattr.x.attrs == {}
+ 
++    @pytest.mark.parametrize("copy", [True, False])
++    @pytest.mark.parametrize("as_dataarray", [True, False])
++    @pytest.mark.parametrize("same_indexes", [True, False])
++    def test_align_override_preserves_index_metadata(
++        self, copy: bool, as_dataarray: bool, same_indexes: bool
++    ) -> None:
++        ds1 = Dataset(
++            {"v": ("x", [10, 20, 30])},
++            coords={"x": ("x", [1, 2, 3], {"units": "m", "first": 1})},
++        )
++        ds2 = Dataset(
++            {"v": ("x", [40, 50, 60])},
++            coords={
++                "x": (
++                    "x",
++                    [1, 2, 3] if same_indexes else [4, 5, 6],
++                    {"units": "s", "second": 2},
++                )
++            },
++        )
++        ds1.x.encoding = {"dtype": "int32", "first": 1}
++        ds2.x.encoding = {"dtype": "int64", "second": 2}
++        obj1 = ds1.v if as_dataarray else ds1
++        obj2 = ds2.v if as_dataarray else ds2
++
++        actual1, actual2 = xr.align(obj1, obj2, join="override", copy=copy)
++
++        assert_identical(actual1, obj1)
++        expected2 = obj2.assign_coords(x=obj1.x.data)
++        expected2.x.attrs = obj2.x.attrs
++        assert_identical(actual2, expected2)
++        assert actual1.x.encoding == {"dtype": "int32", "first": 1}
++        assert actual2.x.encoding == {"dtype": "int64", "second": 2}
++        assert obj1.x.attrs == {"units": "m", "first": 1}
++        assert obj2.x.attrs == {"units": "s", "second": 2}
++        assert obj1.x.encoding == {"dtype": "int32", "first": 1}
++        assert obj2.x.encoding == {"dtype": "int64", "second": 2}
++
+     def test_align_scalar_index(self) -> None:
+         # ensure that indexes associated with scalar coordinates are not ignored
+         # during alignment
