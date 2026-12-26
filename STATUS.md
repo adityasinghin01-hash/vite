@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-26 18:10 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-26 18:14 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Completed / verified
 
@@ -27,6 +27,13 @@ Updated 2026-12-26 18:10 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Test command (with Dask dependencies available): `python -m pytest -o addopts='' dask/dataframe/dask_expr/tests/{test_collection.py,test_predicate_pushdown.py,test_merge.py,test_shuffle.py,test_repartition.py} -k 'filter or predicate or astype' -q`. Local test environment disabled unrelated auto-loaded plugins and ignored their missing-config warning.
 - Tested patch: [dask-issue-12172.patch](./dask-issue-12172.patch) (1,658 bytes, SHA-256 `0def92ef2d5521bfff5bb66442af63470a004e344688b737c582c819937417c8`). Apply to base above; patch commit on status branch `ef0d00fc4a364a0eae1e51f23615ca7cb2b69193`. AI-generated, not personally reviewed by Aditya. No upstream PR, issue, or comment was posted.
 
+### xarray — [#6860](https://github.com/pydata/xarray/issues/6860)
+- Upstream base `b4210c3c05f832360afe696a587a1d72453e70de`. Maintainer confirmed the problem and welcomed a fix; no competing PR found when checked. Xarray's AI policy permits code assistance but requires personal review before submission.
+- Reproduced metadata leakage for Dataset and metadata loss for DataArray on `align(join="override")`. Fixed `Aligner.override_indexes` to use input-specific attributes and encoding while keeping the aligned index values. Tests cover both object types, identical/different indexes, `copy=True/False`, and unchanged input metadata; added a release note.
+- New regression tests: 8 failed before, 8 passed after. Broader selection across dataset, dataarray, coordinates and concat tests: 117 passed, 1,490 deselected. `git diff --check` and reverse patch check passed.
+- Test command: `python -m pytest -o addopts='' -q xarray/tests/{test_dataset,test_dataarray,test_coordinates,test_concat}.py -k 'align or reindex or override'`. In the local environment, unrelated auto-loaded plugins were disabled and their missing-config warning ignored.
+- Tested patch: [xarray-issue-6860.patch](./xarray-issue-6860.patch) (3,832 bytes, SHA-256 `e6ca19c16fa5b2f505746a36662ed2c1936beedd7ce32078032063b5c556627a`). Patch commit `4a192b8f5a162d5247703c139b4340ed39e0f2c9`. AI-generated, not personally reviewed by Aditya; no upstream PR, issue, or comment posted.
+
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
 - Draft at `6db7e5c` when checked; all four Windows jobs fail the same LF-only assertion in `test_quote_nonnumeric_roundtrip_missing`. Explicit `lineterminator="\n"` on the fixture's `to_csv` call is the proposed correction.
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
@@ -35,7 +42,7 @@ Updated 2026-12-26 18:10 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
-- **xarray:** if proceeding, review the tested patch and arrange the fork/branch; do not open an upstream PR without Aditya's approval and personal understanding.
+- **xarray:** if proceeding, review both tested patches separately and arrange the fork/branches; do not open an upstream PR without Aditya's approval and personal understanding.
 
 - **Dask:** review the tested patch and verify it against current upstream before any submission; explicit Aditya approval required for any PR.
 
