@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-26 21:42 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-26 23:47 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
@@ -40,7 +40,7 @@ Updated 2026-12-26 21:42 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Test command: `python -m pytest -o addopts='' -q xarray/tests/{test_dataset,test_dataarray,test_coordinates,test_concat}.py -k 'align or reindex or override'`. In the local environment, unrelated auto-loaded plugins were disabled and their missing-config warning ignored.
 - Tested patch: [xarray-issue-6860.patch](./xarray-issue-6860.patch) (3,832 bytes, SHA-256 `e6ca19c16fa5b2f505746a36662ed2c1936beedd7ce32078032063b5c556627a`). Patch commit `4a192b8f5a162d5247703c139b4340ed39e0f2c9`. AI-generated, not personally reviewed by Aditya; no upstream PR, issue, or comment posted.
 
-## New tested draft — not submitted
+## New tested drafts — not submitted
 
 ### Brig — [#478](https://github.com/brig-sh/brig/issues/478)
 - Base: `d132d6c5ae5edc18fa57686e8fe3267ce38884fb` (upstream main). Confirmed P1 bug reported and reproduced by a project member; live issue header/timeline had no assignee, contributor claim or competing PR. Live PR search for `agent rm` found no open PRs. Brig's [AI policy](https://github.com/brig-sh/brig/blob/main/AI_POLICY.md) explicitly welcomes agentic contributions, subject to verification and human review.
@@ -49,6 +49,16 @@ Updated 2026-12-26 21:42 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Full CLI suite has the exact same three failing top-level tests as pristine upstream (`TestDoctorComparesTheRunningBrigdBuild`, `TestARunOfAProfileNotesTheBrigfile`, `TestARunOfAProfileHandsTheRuntimeWhatItDid`) because Unix sockets are not permitted in this cloud sandbox. Full race gates on both draft and pristine base encountered the same affected-package socket failures and a process-probe restriction; the smoke gate repeatedly failed to start its local socket-based gateway. Stopped these unsupported full gates after confirming the environmental blockers; do not claim a green full CI run or bypass the restrictions. Re-run the required gates in a suitable environment before submission.
 - Tested code-only handoff: [brig-issue-478.patch](./brig-issue-478.patch) (5,571 bytes; SHA-256 `856db53bf84afe864197eafca1d20563f0382e7571baca04009c1122fb467e78`). Patch commit `7a8c9d7e0455ddefd576ba66c250ce054e50e27a`; verified exact content. No existing Brig fork found; no upstream PR, issue or comment created. ChatGPT Dot-generated; Aditya has not personally reviewed or signed off on this draft.
 
+### Quint — [#1186](https://github.com/quint-co/quint/issues/1186)
+- Base: `2cc1e378af2d6099e952de647182488c54e7d4be` (upstream main, CLI 0.35.1). Issue marked bug, usability and modularity by project members; live issue header/timeline shows no assignee, claim, or linked PR. Inspected five open PRs returned by the live `"--match"` search (#2157, #2037, #1960, #1873, #975); their descriptions cover other work. Recent external PRs have merged. Quint's [contribution policy](https://github.com/quint-co/quint/blob/main/CONTRIBUTING.md#note-on-ai-assisted-contributions) accepts original, tested, disclosed AI-assisted code with human review.
+- Reproduced the unusable rerun hint: `quint test --main Extra` reports `--match=Extra::Failing::CoreTest`, but matching only the raw definition name wrongly selects zero tests. The shared CLI filter now also matches the fully qualified name from the same helper both evaluators use for reporting. Existing unqualified regular-expression matching remains supported. A fixture with passing/failing instances and integration tests prove the reported name selects only the intended failing instance; unqualified matching still selects both. Added a changelog entry.
+- Node 24.24.0; `npm ci --cache /tmp/quint-npm-cache --no-audit --no-fund`, `npm run compile`, targeted Prettier and ESLint checks passed. New TypeScript regression test fails before the change and passes after (1/2 -> 2/2; the compatibility check passed both times). Same regression selection passed against the project's released Rust evaluator v0.8.0 (2/2). Direct CLI runs selected only the intended failing instance (exit 1) or passing instance (exit 0) on both backends.
+- Full `npm test`: **1,044 passed**, using a writable temporary HOME and released Rust evaluator. Full TypeScript test-command integration `txm --jobs 3 integration-tests/runtime/typescript/test.md`: **37/37 passed**; Rust test-command integration `txm --jobs 2 integration-tests/runtime/rust/test.md`: **29/29 passed**. REPL integration: TS 26/26, Rust 28/28. The initial simultaneous broader run-command integrations had one failure apiece (shared temporary filenames: TS 39/40, Rust 37/38); each failed case passed when run separately. Do not claim complete CI: full backend build-from-source, verification/distribution/language integrations and cross-platform gates remain unrun. No edits to the upstream repository.
+- Tested code-only handoff: [quint-issue-1186.patch](./quint-issue-1186.patch) (4,164 bytes, SHA-256 `8241593e2e629b8575a0df0ab7bd1be7b4dedd83b5dbc4d1f61efc42ffaf7f3b`), patch commit `0d00413a1eee9df6c1d6fe14707a92661dd2796e`. Exact content verified, diff check and forward/reverse apply checks passed. No existing Quint fork found; no upstream PR, issue or comment posted. ChatGPT Dot-generated; not personally reviewed by Aditya.
+
+### Quint — [#1488](https://github.com/quint-co/quint/issues/1488), investigation only
+- Reproduced QNT099 on the same pristine main commit. The current call-graph calculation makes the instance depend on itself when the constant override refers to a constructor imported by that same instance. An exploratory self-edge removal made typechecking pass but the real evaluator subsequently failed with a stack overflow; that change was reverted and **must not be submitted**. A separate type module imported by both modules (the issue's documented workaround) passed typechecking and one real TypeScript evaluator test. No patch retained; a robust language/instantiation change is larger than a small fix.
+
 ## Existing PR status (read-only)
 
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
@@ -56,6 +66,8 @@ Updated 2026-12-26 21:42 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
 
 ## Needs Aditya
+
+- **Quint:** personally review the #1186 draft and confirm the remaining required checks in an appropriate environment before any submission. No approval to open a PR has been given.
 
 - **Brig:** review the patch and personally confirm the change and required DCO sign-off before any submission. The required full gates need a Linux environment that supports local Unix sockets; leave the patch as a draft until verified. No approval to open a PR has been given.
 
