@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-26 17:54 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-26 18:03 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Completed / verified
 
@@ -18,7 +18,7 @@ Updated 2026-12-26 17:54 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Reproduced mixed-dimension interpolation failure; small local fix translates the string `"extrapolate"` to `None` at the SciPy `interpn` boundary in `xarray/core/missing.py`. Added NumPy/Dask regression coverage and release note.
 - `python -m pytest -q xarray/tests/test_interp.py -k test_interp_mixed_dimensions_extrapolate`: 2 failed before change; 2 passed after.
 - `python -m pytest -q xarray/tests/test_interp.py`: 252 passed, 6 skipped, 1 xfailed. `git diff --check` passed.
-- Tested patch delivered to Aditya in Dot chat as `xarray-issue-9261.patch`. No xarray fork found in the account; no upstream PR opened.
+- Tested patch preserved on this branch: [xarray-issue-9261.patch](./xarray-issue-9261.patch) (2,535 bytes; SHA-256 `4f235d0d12fc09364254552e05cf2d07e070af7985907f9d292a7dda4194f293`). Apply to the upstream base above. Patch commit on status branch: `45224d911413cedf9cca130030bb12fda3abc13a`. No xarray fork found in the account; no upstream PR opened.
 
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
 - Draft at `6db7e5c` when checked; all four Windows jobs fail the same LF-only assertion in `test_quote_nonnumeric_roundtrip_missing`. Explicit `lineterminator="\n"` on the fixture's `to_csv` call is the proposed correction.
@@ -31,4 +31,4 @@ Updated 2026-12-26 17:54 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - **xarray:** if proceeding, review the tested patch and arrange the fork/branch; do not open an upstream PR without Aditya's approval and personal understanding.
 
 ## Coordination
-Only write this status branch for handoff updates. Do not impersonate Aditya, touch his pandas PR, open PRs/issues or submit comments without his explicit yes. No force pushes. Claude controls the artifact and can update its queue from this file.
+Only write this status branch for handoff updates. Do not impersonate Aditya, touch his pandas PR, open PRs/issues or submit comments without his explicit yes. No force pushes. Aditya asked Dot to continue work independently and record progress here; do not contact or trigger Claude directly until Aditya requests it.
