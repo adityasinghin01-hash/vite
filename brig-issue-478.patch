@@ -1,0 +1,145 @@
+diff --git a/internal/cli/agentrm_test.go b/internal/cli/agentrm_test.go
+index c9858c0..48b464d 100644
+--- a/internal/cli/agentrm_test.go
++++ b/internal/cli/agentrm_test.go
+@@ -444,3 +444,52 @@ func TestRemoveProfileIgnoresSandboxesItDoesNotOwn(t *testing.T) {
+ 		t.Errorf("agent rm removed sandboxes %v", rt.removed)
+ 	}
+ }
++
++// An unreadable or malformed profile is omitted from the registry. Its file
++// should still be identified by rm, without trying to delete it or guessing
++// which sandboxes it serves.
++func TestRemoveProfileNamesUnusableFiles(t *testing.T) {
++	dir := agentRmHost(t, &removeRuntime{})
++	for _, base := range []string{"broken.yaml", "broken.json", "other.yaml", "claude-code.yml"} {
++		if err := os.WriteFile(filepath.Join(dir, base), []byte("not: [valid"), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++	for _, tc := range []struct {
++		name  string
++		files []string
++	}{
++		{"broken", []string{"broken.yaml", "broken.json"}},
++		{"claude-code", []string{"claude-code.yml"}},
++	} {
++		_, err := run2(t, []string{"agent", "rm", tc.name, "-y"})
++		if err == nil {
++			t.Fatalf("agent rm accepted unusable profile %s", tc.name)
++		}
++		for _, base := range tc.files {
++			p := filepath.Join(dir, base)
++			if !strings.Contains(err.Error(), p) {
++				t.Errorf("agent rm error does not name %q: %v", p, err)
++			}
++			if _, err := os.Stat(p); err != nil {
++				t.Errorf("unusable file is not left in place: %v", err)
++			}
++		}
++		if strings.Contains(err.Error(), "other.yaml") {
++			t.Errorf("agent rm named an unrelated file: %v", err)
++		}
++	}
++	for _, base := range []string{"broken.yaml", "broken.json"} {
++		if err := os.Remove(filepath.Join(dir, base)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	// A subsequent load must not retain paths from an earlier load.
++	for _, name := range []string{"missing", "broken"} {
++		if _, err := run2(t, []string{"agent", "rm", name, "-y"}); err == nil ||
++			!strings.Contains(err.Error(), "no profile of your own named") ||
++			strings.Contains(err.Error(), dir) {
++			t.Errorf("unknown profile error for %s changed: %v", name, err)
++		}
++	}
++}
+diff --git a/internal/cli/main.go b/internal/cli/main.go
+index 94393f9..2afc599 100644
+--- a/internal/cli/main.go
++++ b/internal/cli/main.go
+@@ -4407,10 +4407,23 @@ func removeProfile(args []string) error {
+ 	// <name>.yaml -- a file someone renamed by hand is an override whose
+ 	// basename says nothing about which profile it serves.
+ 	p, ok := profile.Lookup(name)
++	_, own := profile.Path(p.Name)
++	if !ok || !own {
++		// A broken file's declared profile and runtime are unknown. Do not
++		// guess past the sandbox guard; name the matching files for recovery.
++		if files := profile.UnusableFiles(name); len(files) > 0 {
++			msg := fmt.Sprintf("cannot safely remove %q: unusable profile files matching the name: %q. "+
++				"Repair or manually remove them after checking that no sandboxes use them", name, files)
++			if !ok {
++				return notFoundf("%s", msg)
++			}
++			return errors.New(msg)
++		}
++	}
+ 	if !ok {
+ 		return notFoundf("no profile of your own named %q", name)
+ 	}
+-	if _, ok := profile.Path(p.Name); !ok {
++	if !own {
+ 		return fmt.Errorf("%s is a built-in profile, so there is nothing to remove. "+
+ 			"Import a profile of the same name to shadow it", p.Name)
+ 	}
+diff --git a/internal/profile/registry.go b/internal/profile/registry.go
+index cd70008..fb104eb 100644
+--- a/internal/profile/registry.go
++++ b/internal/profile/registry.go
+@@ -48,6 +48,10 @@ type entry struct {
+ // single-call-at-startup contract -- see the concurrency note there.
+ var registry = map[string]entry{}
+ 
++// Unusable files never become registry entries. Keep their paths by filename
++// stem so recovery commands can name the files without trusting the contents.
++var unusableFiles = map[string][]string{}
++
+ // aliases are the short spellings people actually type.
+ var aliases = map[string]string{
+ 	"claude":  "claude-code",
+@@ -129,6 +133,7 @@ func (l *loadProblems) err() error {
+ 
+ func Load(dirs ...string) error {
+ 	registry = map[string]entry{}
++	unusableFiles = map[string][]string{}
+ 	var problems loadProblems
+ 
+ 	if err := loadFS(builtinFS, "specs", OriginBuiltIn, "", &problems); err != nil {
+@@ -179,11 +184,13 @@ func loadFS(fsys fs.FS, dir string, origin Origin, hostDir string, problems *loa
+ 		name := path.Join(dir, e.Name())
+ 		blob, err := fs.ReadFile(fsys, name)
+ 		if err != nil {
++			recordUnusableFile(hostDir, e.Name())
+ 			problems.unusable = append(problems.unusable, fmt.Sprintf("%s: %v", e.Name(), err))
+ 			continue
+ 		}
+ 		p, err := Parse(blob)
+ 		if err != nil {
++			recordUnusableFile(hostDir, e.Name())
+ 			where := e.Name()
+ 			if hostDir != "" {
+ 				where = filepath.Join(hostDir, e.Name())
+@@ -219,6 +226,21 @@ func loadFS(fsys fs.FS, dir string, origin Origin, hostDir string, problems *loa
+ 	return nil
+ }
+ 
++func recordUnusableFile(dir, base string) {
++	if dir == "" {
++		return // embedded files are not removable
++	}
++	stem := strings.TrimSuffix(base, filepath.Ext(base))
++	unusableFiles[stem] = append(unusableFiles[stem], filepath.Join(dir, base))
++}
++
++// UnusableFiles returns paths of unreadable or invalid profile files whose
++// filename stem matches name. It cannot establish what name they declare,
++// so these paths are for diagnostics, never automatic removal.
++func UnusableFiles(name string) []string {
++	return append([]string(nil), unusableFiles[name]...)
++}
++
+ // Lookup returns the profile for a name or alias.
+ //
+ // A copy, not the registry's own value: see Profile.clone for why a plain
