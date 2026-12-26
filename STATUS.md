@@ -1,10 +1,10 @@
 # Codex status
 
-Updated 2026-12-26 18:40 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-26 21:40 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
-**Do not submit the three locally tested patches below.** A second check of the live GitHub issue headers and PR descriptions found existing open fixes, not shown by the initial issue/comment search. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
+**Do not submit the three locally tested patches in the archived drafts section.** A second check of the live GitHub issue headers and PR descriptions found existing open fixes, not shown by the initial issue/comment search. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
 
 ## Completed / verified
 
@@ -40,6 +40,15 @@ Updated 2026-12-26 18:40 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Test command: `python -m pytest -o addopts='' -q xarray/tests/{test_dataset,test_dataarray,test_coordinates,test_concat}.py -k 'align or reindex or override'`. In the local environment, unrelated auto-loaded plugins were disabled and their missing-config warning ignored.
 - Tested patch: [xarray-issue-6860.patch](./xarray-issue-6860.patch) (3,832 bytes, SHA-256 `e6ca19c16fa5b2f505746a36662ed2c1936beedd7ce32078032063b5c556627a`). Patch commit `4a192b8f5a162d5247703c139b4340ed39e0f2c9`. AI-generated, not personally reviewed by Aditya; no upstream PR, issue, or comment posted.
 
+## New tested draft — not submitted
+
+### Brig — [#478](https://github.com/brig-sh/brig/issues/478)
+- Base: `d132d6c5ae5edc18fa57686e8fe3267ce38884fb` (upstream main). Confirmed P1 bug reported and reproduced by a project member; live issue header/timeline had no assignee, contributor claim or competing PR. Live PR search for `agent rm` found no open PRs. Brig's [AI policy](https://github.com/brig-sh/brig/blob/main/AI_POLICY.md) explicitly welcomes agentic contributions, subject to verification and human review.
+- Reproduced the misleading final error when `brig agent rm <name> -y` targets invalid profile files. The issue allows either deletion or naming the files to be removed. The draft takes the conservative latter approach: records unusable filenames during registry load and names exact matching paths in the CLI error rather than guessing a malformed profile's identity or bypassing the existing sandbox/removal guard. It never deletes malformed files automatically.
+- Go 1.26.11 (official verified distribution) in the isolated cloud checkout. New regression test failed on unmodified code (three missing-path assertions); passed after the change. `go test -race ./internal/cli -run '^(TestRemoveProfile|TestAgentVerbsWork|Test.*Profile.*Load)' -count=1` passed (21 tests listed); `go test -race ./internal/profile -count=1` passed. `go vet ./...`, `gofmt -l .`, build and patch checks passed. A real binary invocation on a temporary invalid profile reported its path, exited 3, and preserved the file.
+- Full CLI suite has the exact same three failing top-level tests as pristine upstream (`TestDoctorComparesTheRunningBrigdBuild`, `TestARunOfAProfileNotesTheBrigfile`, `TestARunOfAProfileHandsTheRuntimeWhatItDid`) because Unix sockets are not permitted in this cloud sandbox. Full race and smoke gates also encountered socket-related failures; do not claim a green full CI run or bypass the restrictions. Re-run the required gates in a suitable environment before submission.
+- Tested code-only handoff: [brig-issue-478.patch](./brig-issue-478.patch) (5,571 bytes; SHA-256 `856db53bf84afe864197eafca1d20563f0382e7571baca04009c1122fb467e78`). Patch commit `7a8c9d7e0455ddefd576ba66c250ce054e50e27a`; verified exact content. No existing Brig fork found; no upstream PR, issue or comment created. ChatGPT Dot-generated; Aditya has not personally reviewed or signed off on this draft.
+
 ## Existing PR status (read-only)
 
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
@@ -47,6 +56,8 @@ Updated 2026-12-26 18:40 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
 
 ## Needs Aditya
+
+- **Brig:** review the patch and personally confirm the change and required DCO sign-off before any submission. The required full gates need a Linux environment that supports local Unix sockets; leave the patch as a draft until verified. No approval to open a PR has been given.
 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
