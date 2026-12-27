@@ -1,0 +1,150 @@
+diff --git a/README.md b/README.md
+index 9777fd5..b823646 100644
+--- a/README.md
++++ b/README.md
+@@ -15,7 +15,7 @@ stored in the browser and Typst compiles the finished PDF locally.
+ - Paragraph and simple bullet-list formatting
+ - Editorial, classic, and minimal document styles with a custom accent color
+ - Live paginated preview with zoom and fullscreen, plus a Typst code view
+-- PDF and Typst source downloads
++- PDF and Typst source downloads with multilingual project names in filenames
+ - Browser-local autosave with a delete-saved-data control
+ 
+ ## Development
+diff --git a/src/lib/browser-download.test.ts b/src/lib/browser-download.test.ts
+index 6894123..ed212e9 100644
+--- a/src/lib/browser-download.test.ts
++++ b/src/lib/browser-download.test.ts
+@@ -1,12 +1,63 @@
+ import { afterEach, describe, expect, it, vi } from 'vitest';
+-import { downloadBlob } from './browser-download';
++import { downloadBlob, reportFileName } from './browser-download';
++import { downloadPdf } from './pdf-compiler';
+ 
+ afterEach(() => {
+ 	vi.useRealTimers();
+ 	vi.unstubAllGlobals();
+ });
+ 
++describe('reportFileName', () => {
++	it.each([
++		['Café Über', 'café-über'],
++		['Résumé Tool', 'résumé-tool'],
++		['Cafe\u0301', 'café'],
++		['プロジェクト', 'プロジェクト'],
++		['हिन्दी १२', 'हिन्दी-१२'],
++		['My Project', 'my-project'],
++		[' / \\ : * ? " < > | A/B ', 'a-b'],
++		['', 'project'],
++		['!?', 'project'],
++		['\u0301', 'project'],
++	])('generates safe names for both formats from %j', (projectName, stem) => {
++		expect(reportFileName(projectName, 'pdf')).toBe(`${stem}-report.pdf`);
++		expect(reportFileName(projectName, 'typ')).toBe(`${stem}-report.typ`);
++	});
++});
++
+ describe('downloadBlob', () => {
++	it('passes multilingual names to the download anchor for both formats', () => {
++		vi.useFakeTimers();
++		const filenames: string[] = [];
++		const anchor = {
++			href: '',
++			download: '',
++			hidden: false,
++			click: () => filenames.push(anchor.download),
++			remove: () => {},
++		};
++		vi.stubGlobal('URL', {
++			createObjectURL: () => 'blob:test',
++			revokeObjectURL: () => {},
++		});
++		vi.stubGlobal('document', {
++			createElement: () => anchor,
++			body: { appendChild: () => {} },
++		});
++
++		for (const name of ['Café Über', 'プロジェクト']) {
++			downloadPdf(new Uint8Array([1]), reportFileName(name, 'pdf'));
++			downloadBlob(new Blob(['report']), reportFileName(name, 'typ'));
++		}
++		expect(filenames).toEqual([
++			'café-über-report.pdf',
++			'café-über-report.typ',
++			'プロジェクト-report.pdf',
++			'プロジェクト-report.typ',
++		]);
++		vi.runAllTimers();
++	});
++
+ 	it('clicks an attached anchor before revoking its URL later', () => {
+ 		vi.useFakeTimers();
+ 		const events: string[] = [];
+diff --git a/src/lib/browser-download.ts b/src/lib/browser-download.ts
+index ccaebce..f95610c 100644
+--- a/src/lib/browser-download.ts
++++ b/src/lib/browser-download.ts
+@@ -1,5 +1,16 @@
+ const REVOKE_DELAY_MS = 1_000;
+ 
++/** Builds a readable report filename without filesystem-unsafe separators. */
++export function reportFileName(projectName: string, extension: 'pdf' | 'typ'): string {
++	// Keep combining marks attached to a letter or number, including in non-Latin scripts.
++	const words = projectName
++		.toLowerCase()
++		.normalize('NFC')
++		.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu);
++	const stem = words?.join('-') || 'project';
++	return `${stem}-report.${extension}`;
++}
++
+ /** Starts a browser download and keeps its object URL alive long enough for asynchronous consumers. */
+ export function downloadBlob(blob: Blob, filename: string): void {
+ 	const url = URL.createObjectURL(blob);
+diff --git a/src/routes/+page.svelte b/src/routes/+page.svelte
+index bbf6934..bb83107 100644
+--- a/src/routes/+page.svelte
++++ b/src/routes/+page.svelte
+@@ -12,7 +12,7 @@
+ 	import SummaryForm from '$lib/components/forms/SummaryForm.svelte';
+ 	import { compileToPdf, compileToPreview, downloadPdf, initCompiler, type CompiledPreview } from '$lib/pdf-compiler';
+ 	import { createPreviewScheduler } from '$lib/preview-scheduler';
+-	import { downloadBlob } from '$lib/browser-download';
++	import { downloadBlob, reportFileName } from '$lib/browser-download';
+ 	import { footerStore } from '$lib/footer-store';
+ 	import { loadReport, saveReport } from '$lib/report-store';
+ 	import { OWNED_LOCAL_STORAGE_KEYS, removeOwnedStorageKeys } from '$lib/clear-browser-data';
+@@ -94,20 +94,11 @@
+ 		starToastOpen = true;
+ 	}
+ 
+-	function fileName(extension: string): string {
+-		const stem =
+-			report.projectName
+-				.toLowerCase()
+-				.replace(/[^a-z0-9]+/g, '-')
+-				.replace(/^-|-$/g, '') || 'project';
+-		return `${stem}-report.${extension}`;
+-	}
+-
+ 	async function downloadPdfFile() {
+ 		isCompiling = true;
+ 		compileError = null;
+ 		try {
+-			downloadPdf(await compileToPdf(typstCode), fileName('pdf'));
++			downloadPdf(await compileToPdf(typstCode), reportFileName(report.projectName, 'pdf'));
+ 			showStarPrompt();
+ 		} catch (error) {
+ 			console.error('PDF compilation failed:', error);
+@@ -118,7 +109,10 @@
+ 	}
+ 
+ 	function downloadTypstFile() {
+-		downloadBlob(new Blob([typstCode], { type: 'text/plain;charset=utf-8' }), fileName('typ'));
++		downloadBlob(
++			new Blob([typstCode], { type: 'text/plain;charset=utf-8' }),
++			reportFileName(report.projectName, 'typ'),
++		);
+ 	}
+ 
+ 	function clearBrowserData(): string | null {
