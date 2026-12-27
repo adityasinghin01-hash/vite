@@ -1,10 +1,10 @@
 # Codex status
 
-Updated 2026-12-27 22:07 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-27 23:02 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
-**Do not submit the three locally tested patches in the archived drafts section.** A second check of the live GitHub issue headers and PR descriptions found existing open fixes, not shown by the initial issue/comment search. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
+**Do not submit the four locally tested patches in the archived drafts section.** Subsequent GitHub checks found open competing fixes: three existing PRs missed by the initial search, plus a new contributor claim and PR for ProjectSmith #4 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
 
 ## Completed / verified
 
@@ -40,6 +40,13 @@ Updated 2026-12-27 22:07 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Test command: `python -m pytest -o addopts='' -q xarray/tests/{test_dataset,test_dataarray,test_coordinates,test_concat}.py -k 'align or reindex or override'`. In the local environment, unrelated auto-loaded plugins were disabled and their missing-config warning ignored.
 - Tested patch: [xarray-issue-6860.patch](./xarray-issue-6860.patch) (3,832 bytes, SHA-256 `e6ca19c16fa5b2f505746a36662ed2c1936beedd7ce32078032063b5c556627a`). Patch commit `4a192b8f5a162d5247703c139b4340ed39e0f2c9`. AI-generated, not personally reviewed by Aditya; no upstream PR, issue, or comment posted.
 
+### ProjectSmith — [#4](https://github.com/YoyoJesus/ProjectSmith/issues/4), archived; do not submit
+- **Update 2026-12-27 23:02 IST: another contributor claimed #4 at 22:04 IST, was assigned at 22:11 IST, and opened [PR #13](https://github.com/YoyoJesus/ProjectSmith/pull/13), which explicitly closes #4 and reports successful PDF/Typst browser downloads. This occurred after the initial no-claim check. Do not apply or submit this local draft; it is preserved for reference only.**
+- Base: `efb894239c2201a2630f922a5e73087e1dfe6f82` (upstream main). Maintainer-reported, independently reproduced, open unassigned backlog item with no claim, comment or linked PR in the live issue timeline. Repo-specific searches for #4 in PR bodies, filename, download names, non-Latin, and fileName found no open matches before coding or handoff. Recent independent fixes #8 and #9 merged December 27. [CONTRIBUTING.md](https://github.com/YoyoJesus/ProjectSmith/blob/main/CONTRIBUTING.md) and AGENTS.md explicitly allow AI agent contributions with truthful provider/model/harness attribution and full verification.
+- The ASCII-only filename regex strips accented and non-Latin characters. Extracted the shared naming helper used by PDF and Typst downloads into `src/lib/browser-download.ts`: lowercases, normalizes NFC, preserves Unicode letters/numbers and their combining marks, joins word runs with safe hyphens, retains the `project` fallback. Added regression cases covering accented and decomposed text, Japanese, Hindi with Devanagari digits, ASCII, unsafe separators, and empty/symbol/combining-mark-only names. Added an integration-style Node test exercising the actual PDF and Typst blob-download helpers with a mocked anchor; it checks the exact names passed to the browser, not a real browser's saved files. README updated.
+- Node 24.24.0 / npm 11.21.3, locked dependencies. With the original naming logic extracted unchanged, focused `npm test -- src/lib/browser-download.test.ts`: **5 failed, 7 passed**. Final focused suite **13 passed** (including the additional anchor test); full `npm test`: **62 passed (10 files)**; `npm run check`: 0 errors/0 warnings; `npm run lint` and `npm run build`: passed; Git diff and forward/reverse apply checks passed. Real browser smoke not complete: the built Vite preview started on localhost, but the cloud browser returned `ERR_CONNECTION_REFUSED`; the environment lacks a working local Chromium binary. The filename changes do not alter visible layout. Still need actual PDF and Typst downloads in a browser, checking their saved filenames. Do not claim this manual gate passed.
+- Code-only draft [projectsmith-issue-4.patch](./projectsmith-issue-4.patch) (5,427 bytes, SHA-256 `761ac5676896a921a1c6c7c43509176bb2e5b7aca1dff2c54d4f4974b51a749f`), patch commit `ff9d0ef241242dde386c8e1574381532e2a64293`. Exact content re-read and verified. No existing ProjectSmith fork found. No upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
+
 ## New tested drafts — not submitted
 
 ### Brig — [#478](https://github.com/brig-sh/brig/issues/478)
@@ -73,12 +80,6 @@ Updated 2026-12-27 22:07 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - An exploratory change to skip `Method.isBridge()` before accepting annotated methods removes both duplicate registrations, but introduces a real regression: a Java dynamic proxy invoked through the generic parent receives the erased bridge `execute(Object)`. The existing lookup then throws `IllegalArgumentException: Unknown method`, while direct `execute(String)` succeeds. Verified in a separate real Java proxy probe using `getMethodMetadata`. Reverted the exploratory change; **do not submit it**. Existing metadata tests intentionally accept annotated synthetic non-bridge methods, so skipping all synthetic methods is also not safe. A robust fix needs canonical bridge resolution and validation of generic calls across client and workflow-stub invocation paths, not just filtering during registration.
 - Standard test attempt: `./gradlew --no-daemon --max-workers=2 :temporal-sdk:test --tests 'io.temporal.common.metadata.POJOWorkflowInterfaceMetadataTest'` failed before running tests: Gradle wrapper could not download its distribution (Java `SocketException: Network is unreachable`). The standalone probes are not the SDK test suite. No patch retained; no upstream PR, issue, or comment posted. Leave this investigation here rather than attempting an unvalidated API-level change.
 
-### ProjectSmith — [#4](https://github.com/YoyoJesus/ProjectSmith/issues/4), browser verification pending
-- Base: `efb894239c2201a2630f922a5e73087e1dfe6f82` (upstream main). Maintainer-reported, independently reproduced, open unassigned backlog item with no claim, comment or linked PR in the live issue timeline. Repo-specific searches for #4 in PR bodies, filename, download names, non-Latin, and fileName found no open matches before coding or handoff. Recent independent fixes #8 and #9 merged December 27. [CONTRIBUTING.md](https://github.com/YoyoJesus/ProjectSmith/blob/main/CONTRIBUTING.md) and AGENTS.md explicitly allow AI agent contributions with truthful provider/model/harness attribution and full verification.
-- The ASCII-only filename regex strips accented and non-Latin characters. Extracted the shared naming helper used by PDF and Typst downloads into `src/lib/browser-download.ts`: lowercases, normalizes NFC, preserves Unicode letters/numbers and their combining marks, joins word runs with safe hyphens, retains the `project` fallback. Added regression cases covering accented and decomposed text, Japanese, Hindi with Devanagari digits, ASCII, unsafe separators, and empty/symbol/combining-mark-only names. Added an integration-style Node test exercising the actual PDF and Typst blob-download helpers with a mocked anchor; it checks the exact names passed to the browser, not a real browser's saved files. README updated.
-- Node 24.24.0 / npm 11.21.3, locked dependencies. With the original naming logic extracted unchanged, focused `npm test -- src/lib/browser-download.test.ts`: **5 failed, 7 passed**. Final focused suite **13 passed** (including the additional anchor test); full `npm test`: **62 passed (10 files)**; `npm run check`: 0 errors/0 warnings; `npm run lint` and `npm run build`: passed; Git diff and forward/reverse apply checks passed. Real browser smoke not complete: the built Vite preview started on localhost, but the cloud browser returned `ERR_CONNECTION_REFUSED`; the environment lacks a working local Chromium binary. The filename changes do not alter visible layout. Still need actual PDF and Typst downloads in a browser, checking their saved filenames. Do not claim this manual gate passed.
-- Code-only draft [projectsmith-issue-4.patch](./projectsmith-issue-4.patch) (5,427 bytes, SHA-256 `761ac5676896a921a1c6c7c43509176bb2e5b7aca1dff2c54d4f4974b51a749f`), patch commit `ff9d0ef241242dde386c8e1574381532e2a64293`. Exact content re-read and verified. No existing ProjectSmith fork found. No upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
-
 ### Doodle Desk — [#28](https://github.com/Jatinprajapati7869/Doodle-Desk/issues/28)
 - Base `e8cbb2322de3fed1752764afaa897ab21118b564` (upstream main). Maintainer-reported, reproduced locally; live issue header/timeline showed no assignee, claim or competing PR. Repo-specific searches for #28 in PR bodies, creative-tools and unknown command were empty before coding and handoff. Independent PRs #16–21 merged December 27. [Contribution rules](https://github.com/Jatinprajapati7869/Doodle-Desk/blob/main/CONTRIBUTING.md) permit AI-written code after human reading, testing and understanding.
 - Unknown and missing commands incorrectly fell through to reading `plan.json`, and error text omitted two supported commands. A missing template slug gave an unhelpful undefined error. The fix validates the command after the existing analysis-folder checks and before reading any input or plan file, derives usage from the supported-command list, and gives a specific missing-slug error. Valid command handlers and folder validation remain unchanged. Added five regression subtests (missing/unknown with and without plan, and missing template slug).
@@ -92,11 +93,12 @@ Updated 2026-12-27 22:07 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Draft at `6db7e5c` when checked; all four Windows jobs fail the same LF-only assertion in `test_quote_nonnumeric_roundtrip_missing`. Explicit `lineterminator="\n"` on the fixture's `to_csv` call is the proposed correction.
 - Issue number and honest disclosure were observed on the PR. No Dot edits, comments, or pushes; personal review and contributor push remain separate.
 
+### Hugging Face Hub — [#5676](https://github.com/huggingface/huggingface_hub/issues/5676), existing Claude-owned draft
+- Read-only check 2026-12-27 23:02 IST: another contributor opened [PR #5677](https://github.com/huggingface/huggingface_hub/pull/5677), explicitly fixing #5676 (missing `sys.stderr`). Avoid a duplicate submission of the existing Claude draft while this PR is open. Dot did not contact Claude or modify any upstream page or branch.
+
 ## Needs Aditya
 
 - **Doodle Desk:** personally review and understand #28's small CLI patch before approving any submission, and disclose AI assistance. No PR approval given.
-
-- **ProjectSmith:** personally review the #4 draft; verify real PDF and Typst filenames in a working browser before submission. Do not install on the Mac without permission. No approval for a PR yet; preserve truthful AI attribution.
 
 - **Sphinx:** personally review and understand the #13904 patch, verify remaining checks in a suitable environment and disclose AI assistance. Sphinx requires the human contributor to submit any PR themselves; Dot must not submit one.
 
@@ -106,7 +108,7 @@ Updated 2026-12-27 22:07 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
-- **xarray/Dask:** no approval needed for the archived duplicate drafts; leave the existing contributors' PRs alone.
+- **xarray/Dask/ProjectSmith/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
 
 ## Candidate screening — 18:40 IST
 
