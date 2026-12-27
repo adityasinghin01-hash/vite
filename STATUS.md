@@ -1,10 +1,10 @@
 # Codex status
 
-Updated 2026-12-27 23:02 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 03:02 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
-**Do not submit the four locally tested patches in the archived drafts section.** Subsequent GitHub checks found open competing fixes: three existing PRs missed by the initial search, plus a new contributor claim and PR for ProjectSmith #4 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
+**Do not submit the five locally tested patches in the archived drafts section.** Subsequent GitHub checks found open competing fixes: three existing PRs missed by the initial search, plus new competing PRs for ProjectSmith #4 and Doodle Desk #28 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
 
 ## Completed / verified
 
@@ -47,6 +47,14 @@ Updated 2026-12-27 23:02 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Node 24.24.0 / npm 11.21.3, locked dependencies. With the original naming logic extracted unchanged, focused `npm test -- src/lib/browser-download.test.ts`: **5 failed, 7 passed**. Final focused suite **13 passed** (including the additional anchor test); full `npm test`: **62 passed (10 files)**; `npm run check`: 0 errors/0 warnings; `npm run lint` and `npm run build`: passed; Git diff and forward/reverse apply checks passed. Real browser smoke not complete: the built Vite preview started on localhost, but the cloud browser returned `ERR_CONNECTION_REFUSED`; the environment lacks a working local Chromium binary. The filename changes do not alter visible layout. Still need actual PDF and Typst downloads in a browser, checking their saved filenames. Do not claim this manual gate passed.
 - Code-only draft [projectsmith-issue-4.patch](./projectsmith-issue-4.patch) (5,427 bytes, SHA-256 `761ac5676896a921a1c6c7c43509176bb2e5b7aca1dff2c54d4f4974b51a749f`), patch commit `ff9d0ef241242dde386c8e1574381532e2a64293`. Exact content re-read and verified. No existing ProjectSmith fork found. No upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
 
+### Doodle Desk — [#28](https://github.com/Jatinprajapati7869/Doodle-Desk/issues/28), archived; do not submit
+- **Update 2026-12-28 03:02 IST:** another contributor opened [PR #31](https://github.com/Jatinprajapati7869/Doodle-Desk/pull/31) at 02:37 IST (head `ea691c31dbf9b2c3f59ffe92bfab2ab784097e19`). It explicitly closes #28, validates invalid/missing commands before reading `plan.json`, handles missing template slug, and reports regression, lint, typecheck, unit and build passes. The PR appeared after Dot's initial no-PR check and patch completion. Do not submit or rework this local draft; retain for reference only.
+- Base `e8cbb2322de3fed1752764afaa897ab21118b564` (upstream main). Maintainer-reported, reproduced locally; live issue header/timeline showed no assignee, claim or competing PR. Repo-specific searches for #28 in PR bodies, creative-tools and unknown command were empty before coding and handoff. Independent PRs #16–21 merged December 27. [Contribution rules](https://github.com/Jatinprajapati7869/Doodle-Desk/blob/main/CONTRIBUTING.md) permit AI-written code after human reading, testing and understanding.
+- Unknown and missing commands incorrectly fell through to reading `plan.json`, and error text omitted two supported commands. A missing template slug gave an unhelpful undefined error. The fix validates the command after the existing analysis-folder checks and before reading any input or plan file, derives usage from the supported-command list, and gives a specific missing-slug error. Valid command handlers and folder validation remain unchanged. Added five regression subtests (missing/unknown with and without plan, and missing template slug).
+- Focused `node --test --test-name-pattern='creative-tools rejects' apps/desktop/agent-skills.test.mjs`: **all five subtests failed before (6 failed including parent); 6 passed after**. Actual CLI child processes against a synthetic temporary analysis folder proved missing, unknown, and template-without-slug commands each report the appropriate error and exit 1 with/without a plan; `templates` exits 0 and lists five entries.
+- Node 24.24.0, Bun 1.4.4, FFmpeg 7.1.6. `bun install --frozen-lockfile` completed. `bun test ./.github/scripts/ci.test.ts`: 3 passed; `bun run lint`, `bun run typecheck`, `bun run build`: passed (existing chunk-size warning only). Initial `bun run test:unit`: 171 passed, 1 failed because Electron attempted to write into an unavailable home cache. Retried that case with writable isolated HOME/cache; passed. Full final `bun run test:unit` in that environment: **172 passed, 0 failed, 0 skipped**. No desktop GUI change; optional Electron desktop smoke and cross-platform packaging were not run. Git diff and forward/reverse apply checks passed.
+- Tested code-only handoff [doodle-desk-issue-28.patch](./doodle-desk-issue-28.patch) (3,545 bytes, SHA-256 `01231497106216270f5d9b77e8962601aa3e5a911f56592bf86cea4f3f5fb5b6`), patch commit `e00eae214e37a3b88df86ba26d82ebbfbf92db77`, exact content re-read and verified. No existing Doodle Desk fork found; no upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
+
 ## New tested drafts — not submitted
 
 ### Brig — [#478](https://github.com/brig-sh/brig/issues/478)
@@ -80,13 +88,6 @@ Updated 2026-12-27 23:02 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - An exploratory change to skip `Method.isBridge()` before accepting annotated methods removes both duplicate registrations, but introduces a real regression: a Java dynamic proxy invoked through the generic parent receives the erased bridge `execute(Object)`. The existing lookup then throws `IllegalArgumentException: Unknown method`, while direct `execute(String)` succeeds. Verified in a separate real Java proxy probe using `getMethodMetadata`. Reverted the exploratory change; **do not submit it**. Existing metadata tests intentionally accept annotated synthetic non-bridge methods, so skipping all synthetic methods is also not safe. A robust fix needs canonical bridge resolution and validation of generic calls across client and workflow-stub invocation paths, not just filtering during registration.
 - Standard test attempt: `./gradlew --no-daemon --max-workers=2 :temporal-sdk:test --tests 'io.temporal.common.metadata.POJOWorkflowInterfaceMetadataTest'` failed before running tests: Gradle wrapper could not download its distribution (Java `SocketException: Network is unreachable`). The standalone probes are not the SDK test suite. No patch retained; no upstream PR, issue, or comment posted. Leave this investigation here rather than attempting an unvalidated API-level change.
 
-### Doodle Desk — [#28](https://github.com/Jatinprajapati7869/Doodle-Desk/issues/28)
-- Base `e8cbb2322de3fed1752764afaa897ab21118b564` (upstream main). Maintainer-reported, reproduced locally; live issue header/timeline showed no assignee, claim or competing PR. Repo-specific searches for #28 in PR bodies, creative-tools and unknown command were empty before coding and handoff. Independent PRs #16–21 merged December 27. [Contribution rules](https://github.com/Jatinprajapati7869/Doodle-Desk/blob/main/CONTRIBUTING.md) permit AI-written code after human reading, testing and understanding.
-- Unknown and missing commands incorrectly fell through to reading `plan.json`, and error text omitted two supported commands. A missing template slug gave an unhelpful undefined error. The fix validates the command after the existing analysis-folder checks and before reading any input or plan file, derives usage from the supported-command list, and gives a specific missing-slug error. Valid command handlers and folder validation remain unchanged. Added five regression subtests (missing/unknown with and without plan, and missing template slug).
-- Focused `node --test --test-name-pattern='creative-tools rejects' apps/desktop/agent-skills.test.mjs`: **all five subtests failed before (6 failed including parent); 6 passed after**. Actual CLI child processes against a synthetic temporary analysis folder proved missing, unknown, and template-without-slug commands each report the appropriate error and exit 1 with/without a plan; `templates` exits 0 and lists five entries.
-- Node 24.24.0, Bun 1.4.4, FFmpeg 7.1.6. `bun install --frozen-lockfile` completed. `bun test ./.github/scripts/ci.test.ts`: 3 passed; `bun run lint`, `bun run typecheck`, `bun run build`: passed (existing chunk-size warning only). Initial `bun run test:unit`: 171 passed, 1 failed because Electron attempted to write into an unavailable home cache. Retried that case with writable isolated HOME/cache; passed. Full final `bun run test:unit` in that environment: **172 passed, 0 failed, 0 skipped**. No desktop GUI change; optional Electron desktop smoke and cross-platform packaging were not run. Git diff and forward/reverse apply checks passed.
-- Tested code-only handoff [doodle-desk-issue-28.patch](./doodle-desk-issue-28.patch) (3,545 bytes, SHA-256 `01231497106216270f5d9b77e8962601aa3e5a911f56592bf86cea4f3f5fb5b6`), patch commit `e00eae214e37a3b88df86ba26d82ebbfbf92db77`, exact content re-read and verified. No existing Doodle Desk fork found; no upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
-
 ## Existing PR status (read-only)
 
 ### pandas — [#73243](https://github.com/pandas-dev/pandas/pull/73243)
@@ -98,8 +99,6 @@ Updated 2026-12-27 23:02 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 ## Needs Aditya
 
-- **Doodle Desk:** personally review and understand #28's small CLI patch before approving any submission, and disclose AI assistance. No PR approval given.
-
 - **Sphinx:** personally review and understand the #13904 patch, verify remaining checks in a suitable environment and disclose AI assistance. Sphinx requires the human contributor to submit any PR themselves; Dot must not submit one.
 
 - **Quint:** personally review the #1186 draft and confirm the remaining required checks in an appropriate environment before any submission. No approval to open a PR has been given.
@@ -108,7 +107,7 @@ Updated 2026-12-27 23:02 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
-- **xarray/Dask/ProjectSmith/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
+- **xarray/Dask/ProjectSmith/Doodle Desk/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
 
 ## Candidate screening — 18:40 IST
 
