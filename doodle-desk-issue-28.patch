@@ -1,0 +1,79 @@
+diff --git a/apps/desktop/agent-skills.test.mjs b/apps/desktop/agent-skills.test.mjs
+index f80c176..c15d9c7 100644
+--- a/apps/desktop/agent-skills.test.mjs
++++ b/apps/desktop/agent-skills.test.mjs
+@@ -89,6 +89,28 @@ test("built-in agent skills, presets, runtimes, and custom SKILL.md import", asy
+   }
+ })
+ 
++test("creative-tools rejects missing and unknown commands before reading a plan", async (t) => {
++  const root = await mkdtemp(join(tmpdir(), "desk-creative-usage-"))
++  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 4 }))
++  const folder = ".chop-analysis-abc123"
++  const scratch = join(root, folder)
++  await mkdir(scratch)
++  await writeFile(join(scratch, "inputs.json"), JSON.stringify({ assets: [] }))
++
++  const usage = /Use inspect, skills, read-skill, runtime, templates, template, presets, voiceover, reference, skill or validate\./
++  for (const withPlan of [false, true]) {
++    if (withPlan) await writeFile(join(scratch, "plan.json"), "{}")
++    for (const command of [undefined, "bogus"]) {
++      await t.test(`${command ?? "missing"} withPlan=${withPlan}`, async () => {
++        await assert.rejects(() => execute(root, folder, command), usage)
++      })
++    }
++  }
++  await t.test("missing template slug", async () => {
++    await assert.rejects(() => execute(root, folder, "template"), /template slug/i)
++  })
++})
++
+ test("creative-tools exposes skills, presets, runtimes, voiceover, and cutout storyboard", async (t) => {
+   const root = await mkdtemp(join(tmpdir(), "desk-creative-native-"))
+   t.after(() => rm(root, { recursive: true, force: true, maxRetries: 4 }))
+diff --git a/apps/desktop/creative-tools.cjs b/apps/desktop/creative-tools.cjs
+index 5f41509..2cf89a8 100644
+--- a/apps/desktop/creative-tools.cjs
++++ b/apps/desktop/creative-tools.cjs
+@@ -83,12 +83,30 @@ Editing recipes: open with the strongest product silhouette, alternate gentle pu
+ After edits run validate. For a visual check use node "${hf}" snapshot . --frames 4 --output "${folder}/frames" --json and view the PNGs. Check framing, clipping, blank frames and CTA. Repair issues and recheck. Report which checks ran and anything unresolved. Do not claim an edit if the cut is unchanged.\n`
+ }
+ 
++const commands = [
++  "inspect",
++  "skills",
++  "read-skill",
++  "runtime",
++  "templates",
++  "template",
++  "presets",
++  "voiceover",
++  "reference",
++  "skill",
++  "validate",
++]
++
+ async function execute(dir, folder, command, arg1, arg2) {
+   if (!/^\.chop-analysis-[a-z0-9]{6}$/i.test(folder))
+     throw Error("Use this turn's analysis folder.")
+   const scratch = join(dir, folder)
+   if (!(await fs.lstat(scratch)).isDirectory())
+     throw Error("Analysis folder unavailable.")
++  if (!commands.includes(command))
++    throw Error(`Use ${commands.slice(0, -1).join(", ")} or ${commands.at(-1)}.`)
++  if (command === "template" && !arg1)
++    throw Error("Provide a template slug. Use templates to list available slugs.")
+   const inputs = JSON.parse(
+     await fs.readFile(join(scratch, "inputs.json"), "utf8")
+   )
+@@ -140,10 +158,6 @@ async function execute(dir, folder, command, arg1, arg2) {
+     command === "reference"
+       ? { id: 46, media: arg1 }
+       : JSON.parse(await fs.readFile(join(scratch, "plan.json"), "utf8"))
+-  if (!["reference", "skill"].includes(command))
+-    throw Error(
+-      "Use inspect, skills, read-skill, runtime, presets, voiceover, reference, skill or validate."
+-    )
+   const lib = {
+     records: new Map([["home", record]]),
+     ensureProject: async () => scratch,
