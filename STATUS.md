@@ -1,10 +1,10 @@
 # Codex status
 
-Updated 2026-12-28 10:05 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 10:32 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
-**Do not submit the seven locally tested patches in the archived drafts section.** Subsequent GitHub checks found competing fixes: three existing PRs missed by the initial search, plus new competing PRs for ProjectSmith #4, Doodle Desk #28, Polyglots #117 and Podiom #679 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
+**Do not submit the eight locally tested patches in the archived drafts section.** Subsequent GitHub checks found competing fixes: three existing PRs missed by the initial search, plus new competing PRs for ProjectSmith #4, Doodle Desk #28, Polyglots #117, Podiom #679 and Doodle Desk #33 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
 
 ## Completed / verified
 
@@ -71,13 +71,14 @@ Updated 2026-12-28 10:05 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Real compiled CLI checked with a local synthetic /api/sessions HTTP fixture, temporary empty Podiom home, no credentials or external requests. Across 30 runs each of `usage tokens --json` and `usage tokens --agent agentdetail`, pristine output had 3 distinct JSON orders and 2 distinct model table orders, while patched output had exactly 1 each, matching expected descending totals and ascending names. No desktop, browser or live provider testing (not changed).
 - [podiom-issue-679.patch](./podiom-issue-679.patch) saved here (3,235 bytes; SHA-256 `7c9c77a6a6d29f707a3da35f866d54ca0b45f95aabd494b4f76942a3a24909e3`); patch commit `bb4eb9e473cd9ce1445a787e489ff765aa369ecb`. Exact file verified. No accessible Podiom fork; no upstream PR, issue, or comment posted. Prepared by ChatGPT Dot (AI), not personally reviewed by Aditya.
 
-## New tested drafts — not submitted
-
-### Doodle Desk — [#33](https://github.com/Jatinprajapati7869/Doodle-Desk/issues/33)
+### Doodle Desk — [#33](https://github.com/Jatinprajapati7869/Doodle-Desk/issues/33), archived; do not submit
+- **Update 2026-12-28 10:30 IST:** contributor `kamencoco` opened [PR #34](https://github.com/Jatinprajapati7869/Doodle-Desk/pull/34) at 10:15 IST (head `a949f5dd79fabac70bdc068f6fb8920f1472f9da`). It explicitly fixes #33 with the same string/exact-two-parts validation and synchronous regression tests. Opened after our 10:06 IST handoff. Do not submit or rework our draft; preserve for reference only.
 - Base `cfa90ae6174303cca2a39ea18675956f1202af05` (upstream main). A new, distinct bug from archived #28, reported by the maintainer and labeled help wanted/good first issue. Live issue header and activity showed no assignee, claim, or competing work; complete live open PR list had zero entries before coding and after tests. Repo-specific searches for #33 in PR bodies, language pair and translate.cjs likewise returned zero. [CONTRIBUTING.md](https://github.com/Jatinprajapati7869/Doodle-Desk/blob/main/CONTRIBUTING.md) permits AI-written code after human reading, execution and understanding. Recent external fixes were merged promptly, including #31 today.
 - `translate(lines, pair, signal)` previously split the pair without checking its type or total number of parts. Extra parts were silently ignored and non-string values threw a TypeError. Require exactly two distinct, supported language codes while preserving the existing error message and valid paths; update the verification guide. Seven invalid and two valid regression cases exercise the actual translate function using a stub child process, so no Python, Argos, provider, or network call is needed.
 - Node 24.24.0, Bun 1.4.4; locked dependency install. Focused `node --test --test-name-pattern='subtitle translation' apps/desktop/skills/engine.test.mjs`: 5 failed/4 passed before the fix, **9 passed** after. `bun run test:unit`: **176 passed, 0 failed, 0 skipped** (CPU fallback for unavailable hardware encoding). `bun run lint`, `bun run typecheck`, and `bun run build` passed (existing bundle-size warning); Prettier on both changed code files, git diff check and forward/reverse patch checks passed. Real Argos translation, optional GUI tests and Windows packaging were not run; no UI changes.
 - [doodle-desk-issue-33.patch](./doodle-desk-issue-33.patch), 4,232 bytes; SHA-256 `4dfbae8d94279ff50cd49aa55cfce6d8f49663bc9341344117e9c170b6749daf`; patch commit `a8f7129ba2718b566b2967350465971e67d757bd`. Exact content verified. No accessible Doodle Desk fork; no upstream PR, issue or comment posted. Prepared by ChatGPT Dot (AI), not personally reviewed by Aditya.
+
+## New tested drafts — not submitted
 
 ### package-manager — [#127](https://github.com/kevinveenbirkenbach/package-manager/issues/127)
 - Base `718473afc722993518315c3ec25942966e390a64` (upstream main). Maintainer reported a real failed CI run on a Nix binary-cache timeout. Live issue header and timeline showed no assignee, claim, or linked fix before and after the work. Open PRs #119 (Nix action dependency bump) and #125 (release workflow, takes over #119) do not change the retry helper; issue-number, cache and helper-name searches found no competing fix. The repository has written [agent contribution guidance](https://github.com/kevinveenbirkenbach/package-manager/blob/main/AGENTS.md) and [recently merged disclosed AI-assisted outside work](https://github.com/kevinveenbirkenbach/package-manager/pull/112). Used a separate detached Git worktree; no installed pkgmgr or main checkout was changed.
@@ -128,8 +129,6 @@ Updated 2026-12-28 10:05 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 ## Needs Aditya
 
-- **Doodle Desk #33:** personally review, run and understand the patch, disclose Dot assistance and recheck for competing work before submission. No PR approval given.
-
 - **package-manager:** personally review and understand #127, verify the real Nix/container checks in a suitable environment and disclose Dot assistance; recheck competing work before any submission. No approval to open a PR has been given.
 
 - **Sphinx:** personally review and understand the #13904 patch, verify remaining checks in a suitable environment and disclose AI assistance. Sphinx requires the human contributor to submit any PR themselves; Dot must not submit one.
@@ -140,7 +139,7 @@ Updated 2026-12-28 10:05 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
-- **xarray/Dask/ProjectSmith/Doodle Desk #28/Polyglots/Podiom/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
+- **xarray/Dask/ProjectSmith/Doodle Desk #28 and #33/Polyglots/Podiom/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
 
 ## Candidate screening — 18:40 IST
 
