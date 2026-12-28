@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-28 05:36 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 06:07 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
@@ -57,6 +57,13 @@ Updated 2026-12-28 05:36 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 ## New tested drafts — not submitted
 
+### Polyglots — [#117](https://github.com/emreerkan/polyglots/issues/117)
+- Upstream base `03742e0b021d41a396139a1f2830d4d6621d7c75` (main). Maintainer-confirmed good first issue; live issue header/timeline had no assignment, claim or competing PR. The only open PR, [#88](https://github.com/emreerkan/polyglots/pull/88), is an unrelated string-width dependency update. Rechecked issue and direct PR searches before saving. The repository's CONTRIBUTING.md and CLAUDE.md document agent-assisted development, tests-first and human-controlled shipping; external PR #116 merged within three hours.
+- Reproduced a missing catalogue header causing TypeError in both review and translate. `gettext-parser` can return undefined headers despite its declared type; distinguish this from an explicitly present empty header. Refuse only the missing entry with the affected path and `msgid ""`; do not invent metadata or change existing plural fallback. Added regression and empty-header compatibility tests, changelog and What's New line.
+- Node 24.24.0, npm 11.21.3, gettext-parser 10.x; isolated synthetic PO inputs and temporary homes. Regression test failed before the change with the original TypeError; after the change, `npm test -- test/po` passed all 90 tests. Final `TERM=xterm-256color npm test -- test/po test/cli/locale.test.ts test/cli/review.test.ts test/cli/review-many.test.ts test/commands/review test/commands/translate test/commands/split test/commands/tm-import test/tui/whats-new.test.ts`: 473 passed across 40 files. `npm run typecheck`, `npm run build`, diff check and forward/reverse patch checks passed. Both real built CLI commands exit 1 with the file-specific error; before the patch they exited 1 with the TypeError.
+- Full suite caveat: initial run 5,822 passed, 65 failed, 5 skipped, 1 expected failure; pristine base 5,823 passed, 62 failed, 5 skipped, 1 expected failure. 61 failing test names overlapped, including terminal glyphs under TERM=dumb and CLI subprocesses blocked by sandbox Unix sockets (tsx EPERM). The initial new What's New length failure was corrected and retested; the three additional translation-rule failures passed on final targeted reruns under both terminal modes. No fully green broader CI claim; verify on a normal development machine before submission.
+- [polyglots-issue-117.patch](./polyglots-issue-117.patch) saved here (4,039 bytes, SHA-256 `86372c45e64b0f937b354c23de79b3ba6f7e320c3aaefec67c09c149c9732f90`); patch commit `a43033b98fadf9198cf9cc72714380ed8577bf90`. No accessible Polyglots fork; no upstream PR opened. Code/tests prepared by ChatGPT Dot (AI); human review and approval still required.
+
 ### package-manager — [#127](https://github.com/kevinveenbirkenbach/package-manager/issues/127)
 - Base `718473afc722993518315c3ec25942966e390a64` (upstream main). Maintainer reported a real failed CI run on a Nix binary-cache timeout. Live issue header and timeline showed no assignee, claim, or linked fix before and after the work. Open PRs #119 (Nix action dependency bump) and #125 (release workflow, takes over #119) do not change the retry helper; issue-number, cache and helper-name searches found no competing fix. The repository has written [agent contribution guidance](https://github.com/kevinveenbirkenbach/package-manager/blob/main/AGENTS.md) and [recently merged disclosed AI-assisted outside work](https://github.com/kevinveenbirkenbach/package-manager/pull/112). Used a separate detached Git worktree; no installed pkgmgr or main checkout was changed.
 - Reproduced with the existing real launcher test harness and a stub Nix executable: a cache `.narinfo` timeout or `.nar.zst` broken connection exits immediately. Extend the existing shell retry helper to retry the final Nix cache-object download error only for transient cURL codes 7, 28, 55 and 56, at most three times (2/5/10 seconds); preserve the existing GitHub rate-limit path and original exit status. A permanent error, unrelated URL, or later builder failure still exits at once. The Python installer retry implementation was not changed; this targets the shell path named in the issue.
@@ -105,6 +112,8 @@ Updated 2026-12-28 05:36 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Read-only check 2026-12-27 23:02 IST: another contributor opened [PR #5677](https://github.com/huggingface/huggingface_hub/pull/5677), explicitly fixing #5676 (missing `sys.stderr`). Avoid a duplicate submission of the existing Claude draft while this PR is open. Dot did not contact Claude or modify any upstream page or branch.
 
 ## Needs Aditya
+
+- **Polyglots:** personally review and understand #117, run full project tests on a normal environment, disclose ChatGPT Dot assistance, and verify no competing work before any submission. No approval to open a PR has been given.
 
 - **package-manager:** personally review and understand #127, verify the real Nix/container checks in a suitable environment and disclose Dot assistance; recheck competing work before any submission. No approval to open a PR has been given.
 
