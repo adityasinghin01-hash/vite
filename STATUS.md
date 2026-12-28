@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-28 07:30 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 09:06 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
@@ -65,6 +65,13 @@ Updated 2026-12-28 07:30 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 ## New tested drafts — not submitted
 
+### Podiom — [#679](https://github.com/Podiom/Podiom/issues/679)
+- Upstream base `a3395837ac03ef6d922488087a1f04f3732746ab`. Confirmed, reproducible help-wanted/good-first-issue. Live GitHub header and activity showed no assignee, claim, or linked fix, and the complete open PR list was empty before coding and again after tests. Direct PR searches by issue number, usage tokens and aggregateTokenUsage likewise found no match. [AGENTS.md](https://github.com/Podiom/Podiom/blob/master/AGENTS.md) sets LLM coding guidelines and CONTRIBUTING.md permits agent-assisted review with maintainers accountable for merges; outside fixes #664–#666 merged within a day.
+- The two token usage aggregators sort map entries by token count only, so ties can shuffle on repeated invocations. Implemented the reporter's suggested ascending-name tiebreaker while preserving descending totals; added two repeated regressions covering positive and zero ties, default/empty buckets and a higher total, and documented the ordering. No changes to usage calculations.
+- Go 1.26.11 (official verified archive). Before change both new regression tests failed on actual aggregation functions. After change `go test ./cmd/podiom -run 'Test(Aggregate|FormatToken)' -count=10`, `go test -race ./cmd/podiom -run 'Test(Aggregate|FormatToken)' -count=10`, full `go test ./cmd/podiom -count=1`, `go test ./... -count=1` (34 packages passed, 4 without tests), and `go vet ./...` all passed. Go formatting, diff and forward/reverse application checks passed. CLI built successfully.
+- Real compiled CLI checked with a local synthetic /api/sessions HTTP fixture, temporary empty Podiom home, no credentials or external requests. Across 30 runs each of `usage tokens --json` and `usage tokens --agent agentdetail`, pristine output had 3 distinct JSON orders and 2 distinct model table orders, while patched output had exactly 1 each, matching expected descending totals and ascending names. No desktop, browser or live provider testing (not changed).
+- [podiom-issue-679.patch](./podiom-issue-679.patch) saved here (3,235 bytes; SHA-256 `7c9c77a6a6d29f707a3da35f866d54ca0b45f95aabd494b4f76942a3a24909e3`); patch commit `bb4eb9e473cd9ce1445a787e489ff765aa369ecb`. Exact file verified. No accessible Podiom fork; no upstream PR, issue, or comment posted. Prepared by ChatGPT Dot (AI), not personally reviewed by Aditya.
+
 ### package-manager — [#127](https://github.com/kevinveenbirkenbach/package-manager/issues/127)
 - Base `718473afc722993518315c3ec25942966e390a64` (upstream main). Maintainer reported a real failed CI run on a Nix binary-cache timeout. Live issue header and timeline showed no assignee, claim, or linked fix before and after the work. Open PRs #119 (Nix action dependency bump) and #125 (release workflow, takes over #119) do not change the retry helper; issue-number, cache and helper-name searches found no competing fix. The repository has written [agent contribution guidance](https://github.com/kevinveenbirkenbach/package-manager/blob/main/AGENTS.md) and [recently merged disclosed AI-assisted outside work](https://github.com/kevinveenbirkenbach/package-manager/pull/112). Used a separate detached Git worktree; no installed pkgmgr or main checkout was changed.
 - Reproduced with the existing real launcher test harness and a stub Nix executable: a cache `.narinfo` timeout or `.nar.zst` broken connection exits immediately. Extend the existing shell retry helper to retry the final Nix cache-object download error only for transient cURL codes 7, 28, 55 and 56, at most three times (2/5/10 seconds); preserve the existing GitHub rate-limit path and original exit status. A permanent error, unrelated URL, or later builder failure still exits at once. The Python installer retry implementation was not changed; this targets the shell path named in the issue.
@@ -113,6 +120,8 @@ Updated 2026-12-28 07:30 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Read-only check 2026-12-27 23:02 IST: another contributor opened [PR #5677](https://github.com/huggingface/huggingface_hub/pull/5677), explicitly fixing #5676 (missing `sys.stderr`). Avoid a duplicate submission of the existing Claude draft while this PR is open. Dot did not contact Claude or modify any upstream page or branch.
 
 ## Needs Aditya
+
+- **Podiom:** personally review and understand #679, disclose the reporter's suggested approach and ChatGPT Dot assistance, and recheck for competing work before any submission. No PR approval given.
 
 - **package-manager:** personally review and understand #127, verify the real Nix/container checks in a suitable environment and disclose Dot assistance; recheck competing work before any submission. No approval to open a PR has been given.
 
