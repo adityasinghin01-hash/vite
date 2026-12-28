@@ -1,10 +1,10 @@
 # Codex status
 
-Updated 2026-12-28 12:34 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 13:32 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
-**Do not submit the eight locally tested patches in the archived drafts section.** Subsequent GitHub checks found competing fixes: three existing PRs missed by the initial search, plus new competing PRs for ProjectSmith #4, Doodle Desk #28, Polyglots #117, Podiom #679 and Doodle Desk #33 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
+**Do not submit the nine locally tested patches in the archived drafts section.** Subsequent GitHub checks found competing fixes: three existing PRs missed by the initial search, plus new competing PRs for ProjectSmith #4, Doodle Desk #28, Polyglots #117, Podiom #679, Doodle Desk #33 and agent-docs-fetch #8 after the initial screening. The tests remain valid as local reproductions, but creating competing PRs would duplicate existing work. Keep the files for reference only; do not apply them to submission branches or ask Aditya to approve them.
 
 ## Completed / verified
 
@@ -78,13 +78,14 @@ Updated 2026-12-28 12:34 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Node 24.24.0, Bun 1.4.4; locked dependency install. Focused `node --test --test-name-pattern='subtitle translation' apps/desktop/skills/engine.test.mjs`: 5 failed/4 passed before the fix, **9 passed** after. `bun run test:unit`: **176 passed, 0 failed, 0 skipped** (CPU fallback for unavailable hardware encoding). `bun run lint`, `bun run typecheck`, and `bun run build` passed (existing bundle-size warning); Prettier on both changed code files, git diff check and forward/reverse patch checks passed. Real Argos translation, optional GUI tests and Windows packaging were not run; no UI changes.
 - [doodle-desk-issue-33.patch](./doodle-desk-issue-33.patch), 4,232 bytes; SHA-256 `4dfbae8d94279ff50cd49aa55cfce6d8f49663bc9341344117e9c170b6749daf`; patch commit `a8f7129ba2718b566b2967350465971e67d757bd`. Exact content verified. No accessible Doodle Desk fork; no upstream PR, issue or comment posted. Prepared by ChatGPT Dot (AI), not personally reviewed by Aditya.
 
-## New tested drafts — not submitted
-
-### agent-docs-fetch — [#8](https://github.com/Marcello00921/agent-docs-fetch/issues/8)
+### agent-docs-fetch — [#8](https://github.com/Marcello00921/agent-docs-fetch/issues/8), archived; do not submit
+- **Update 2026-12-28 13:30 IST:** two independent competing fixes opened after our handoff: [PR #13](https://github.com/Marcello00921/agent-docs-fetch/pull/13) at 13:19:19 IST (head `6f347b188801e1ce1a186875674f7f42f78df29a`) and [PR #14](https://github.com/Marcello00921/agent-docs-fetch/pull/14) at 13:19:22 IST (head `21fdf999d8626a078cd9079287bfd9fb7d53b724`). Both explicitly fix #8 with ordered seed deduplication, cap before crawl, nonpositive limit validation and regression tests. Do not submit or rework our draft; keep it as reference only.
 - Base `6ced33ef9d8e273b12d9bd368fd807c9973a39f2` (upstream main). Maintainer reported a reproducible bug in the indexed URL path. The issue explicitly welcomes AI-assisted fixes with tests, without a prior claim; [contribution rules](https://github.com/Marcello00921/agent-docs-fetch/blob/main/CONTRIBUTING.md) require focused changes, regression tests and changelog. Outside PRs #3, #4 and #6 recently merged. Live issue header and activity timeline and the full list of two open PRs (#11 ordered lists, #12 Retry-After) showed no competing fix or claim before coding and handoff. Searches for #8 in PR bodies and max-pages were empty.
 - `--max-pages` was ignored when discovery yielded llms.txt, llms-full.txt, or sitemap entries. Deduplicate the seed list in original order with the requested page first, truncate before crawling, and report omitted versus total pages. Reject nonpositive page limits for URL mode before requesting anything, since the requested page must count toward the limit. Valid link crawling and list/repo modes are unchanged. Synced both copies of the script and added a changelog entry. The full index artifact is still saved if found; the cap counts document pages, not discovery/robots/format-negotiation HTTP requests.
 - Python 3.12.16 / pytest 9.2.0, isolated editable install. Final focused `python -m pytest -q -k max_pages` with original code: **6 failed, 3 passed (including subtests)**; patched **6 tests and 5 subtests passed**. Full `python -m pytest -q`: **46 tests and 5 subtests passed**. Actual installed CLI test against the issue's synthetic loopback fixture (21 candidate pages, cap 5): exit 0, exactly start and first four pages, message "16 of 21 pages left out", 5 pages and zero failures. `docs-fetch --help`, identical standalone/skill script, git diff and forward/reverse apply checks passed. Other Python versions and OSes not exercised; no live external sites called during tests.
 - Code-only draft [agent-docs-fetch-issue-8.patch](./agent-docs-fetch-issue-8.patch) (8,233 bytes; SHA-256 `e099809dfb8c678747878655e6fbfc713202dc630508c7ba3424b8475d85260d`); patch commit `d44d487e037e37b09c708136cb803f0ec106a30c`. Exact content re-read and verified. No accessible fork found; no upstream PR, issue or comment posted. ChatGPT Dot-generated, not personally reviewed by Aditya.
+
+## New tested drafts — not submitted
 
 ### panchi — [#162](https://github.com/Gustavo-Galvao-e-Silva/panchi/issues/162), quality-validation portion only
 - Base `ae52a0d45bc9dada5f0f1809b2912d118f4b54b6` (upstream main). Maintainer-confirmed bug; issue explicitly identifies quality validation as the contained good-first contribution and backend-option parity as medium scope. Live issue header and activity showed open, no assignee, comment, or linked PR both before and after testing. Reviewed all 30 open PR titles and descriptions, including related #258, #257, #256, #255, #254, #247, #233 and #209; inspected relevant patches. They address different visualization bugs or refactors, not quality validation. #258 moves a helper below _build_backend but does not alter quality selection. Direct searches for #162 in PR bodies, Animator quality, quality validation and unknown quality remained empty. [Contribution guide](https://github.com/Gustavo-Galvao-e-Silva/panchi/blob/main/CONTRIBUTING.md) and AGENTS.md explicitly allow AI assistance; independent PR #271 merged today, and #248 merged December 26.
@@ -142,8 +143,6 @@ Updated 2026-12-28 12:34 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 ## Needs Aditya
 
-- **agent-docs-fetch #8:** personally review and understand the patch, disclose AI assistance, and recheck live issue and PRs before considering submission. Full local suite passed; Python/OS CI matrix unrun. No PR approval given.
-
 - **panchi #162 (quality portion):** personally review, understand and run the patch, disclose AI assistance; recheck for competing work and nearby changes before submission. Keep the other backend-options policy out of this patch. Optional real manim rendering and cross-version CI were not run. No PR approval given.
 
 - **package-manager:** personally review and understand #127, verify the real Nix/container checks in a suitable environment and disclose Dot assistance; recheck competing work before any submission. No approval to open a PR has been given.
@@ -156,7 +155,7 @@ Updated 2026-12-28 12:34 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 - **Vite:** browser tests remain blocked in the cloud environment. A working Playwright Chromium in a permitted environment is needed to finish them; do not install software on the Mac without permission.
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
-- **xarray/Dask/ProjectSmith/Doodle Desk #28 and #33/Polyglots/Podiom/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
+- **xarray/Dask/ProjectSmith/Doodle Desk #28 and #33/Polyglots/Podiom/agent-docs-fetch/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
 
 ## Candidate screening — 18:40 IST
 
