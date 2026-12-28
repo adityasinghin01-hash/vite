@@ -1,0 +1,168 @@
+diff --git a/scripts/launcher.sh b/scripts/launcher.sh
+index 48a0835..5c437c4 100755
+--- a/scripts/launcher.sh
++++ b/scripts/launcher.sh
+@@ -35,7 +35,7 @@ if ! command -v nix >/dev/null 2>&1; then
+ fi
+ 
+ # ---------------------------------------------------------------------------
+-# Primary path: use Nix flake if available (with GitHub 403 retry)
++# Primary path: use Nix flake if available (with retries for rate limits and transient cache failures)
+ # ---------------------------------------------------------------------------
+ # shellcheck source=./scripts/nix/lib/retry_403.sh
+ source "${RETRY_LIB}"
+diff --git a/scripts/nix/lib/retry_403.sh b/scripts/nix/lib/retry_403.sh
+index 46440ac..ecacbc1 100755
+--- a/scripts/nix/lib/retry_403.sh
++++ b/scripts/nix/lib/retry_403.sh
+@@ -6,11 +6,13 @@ if [[ -n "${PKGMGR_NIX_RETRY_403_SH:-}" ]]; then
+ fi
+ PKGMGR_NIX_RETRY_403_SH=1
+ 
+-# Retry only when we see the GitHub API rate limit 403 error during nix flake evaluation.
+-# Retries 7 times with delays: 10, 30, 50, 80, 130, 210, 420 seconds.
++# Retry GitHub API rate limits during flake evaluation and transient binary-cache failures.
++# Keep the existing rate-limit delays; binary-cache retries use a shorter, separate budget.
+ run_with_github_403_retry() {
+   local -a delays=(10 30 50 80 130 210 420)
+   local attempt=0
++  local -a cache_delays=(2 5 10)
++  local cache_attempt=0
+   local max_retries="${#delays[@]}"
+ 
+   while true; do
+@@ -24,7 +26,7 @@ run_with_github_403_retry() {
+       return 0
+     fi
+ 
+-    # Only retry on the specific GitHub API rate limit 403 case.
++    # Retry on the specific GitHub API rate limit 403 case.
+     if grep -qE 'HTTP error 403' "$tmp" && grep -qiE 'API rate limit exceeded|api\.github\.com' "$tmp"; then
+       if (( attempt >= max_retries )); then
+         rm -f "$tmp"
+@@ -40,6 +42,25 @@ run_with_github_403_retry() {
+       continue
+     fi
+ 
++    # Match Nix's download error for a cache object and a transient cURL
++    # error code: connect (7), timeout (28), send (55), or receive (56).
++    # Use the last error so an earlier cache failure cannot mask a build error.
++    if grep -E '^[[:space:]]*error:' "$tmp" | tail -n 1 |
++      grep -E "^[[:space:]]*error: unable to download 'https?://[^']+\.(narinfo|nar(\.[[:alnum:]]+)?)(\?[^']*)?': [^[:cntrl:]]*\((7|28|55|56)\)([[:space:]]|$)" >/dev/null; then
++      if (( cache_attempt >= ${#cache_delays[@]} )); then
++        rm -f "$tmp"
++        return "$err"
++      fi
++
++      local cache_sleep_s="${cache_delays[$cache_attempt]}"
++      cache_attempt=$((cache_attempt + 1))
++
++      echo "[nix-retry] Transient binary-cache failure. Retry ${cache_attempt}/${#cache_delays[@]} in ${cache_sleep_s}s: $*" >&2
++      rm -f "$tmp"
++      sleep "$cache_sleep_s"
++      continue
++    fi
++
+     rm -f "$tmp"
+     return "$err"
+   done
+diff --git a/tests/unit/scripts/test_launcher.py b/tests/unit/scripts/test_launcher.py
+index a139260..baa5c48 100644
+--- a/tests/unit/scripts/test_launcher.py
++++ b/tests/unit/scripts/test_launcher.py
+@@ -19,9 +19,24 @@ RATE_LIMIT = (
+     '       response body: {"message":"API rate limit exceeded for 192.0.2.1."}'
+ )
+ NO_SPACE = "error: writing to file: No space left on device"
++CACHE_TIMEOUT = (
++    "error: unable to download 'https://cache.nixos.org/hash.narinfo': "
++    "Timeout was reached (28) Connection timed out after 15000 milliseconds"
++)
++CACHE_CONNECTION = (
++    "error: unable to download 'https://cache.example.invalid/nar/hash.nar.zst': "
++    "Failure when receiving data from the peer (56) Recv failure: Connection reset by peer"
++)
++CACHE_NOT_FOUND = (
++    "error: unable to download 'https://cache.nixos.org/hash.narinfo': HTTP error 404"
++)
++OTHER_TIMEOUT = (
++    "error: unable to download 'https://example.invalid/source.tar.gz': "
++    "Timeout was reached (28) Connection timed out after 15000 milliseconds"
++)
+ 
+ FAKE_NIX = """
+-if [ "$FETCH_FAILURE" ] && [ ! -e "$FETCHED" ]; then
++if [ "$FETCH_FAILURE" ] && { [ ! -e "$FETCHED" ] || [ "${FETCH_ALWAYS_FAIL:-}" ]; }; then
+   : > "$FETCHED"
+   echo "$FETCH_FAILURE" >&2
+   exit 7
+@@ -92,6 +107,69 @@ class LauncherTests(unittest.TestCase):
+         self.assertEqual(result.stdout, "answer: yes\n")
+         self.assertEqual(result.stderr.count("API rate limit exceeded"), 1)
+ 
++    def test_a_binary_cache_timeout_is_retried(self) -> None:
++        result, calls = self.launch("list", fetch_failure=CACHE_TIMEOUT)
++
++        self.assertEqual(
++            calls, [self.build, ["sleep", "2"], self.build, ["pkgmgr", "list"]]
++        )
++        self.assertEqual(result.returncode, 22)
++        self.assertEqual(result.stdout, "answer: yes\n")
++        self.assertIn(CACHE_TIMEOUT, result.stderr)
++
++    def test_a_broken_binary_cache_connection_is_retried(self) -> None:
++        result, calls = self.launch("list", fetch_failure=CACHE_CONNECTION)
++
++        self.assertEqual(
++            calls, [self.build, ["sleep", "2"], self.build, ["pkgmgr", "list"]]
++        )
++        self.assertEqual(result.returncode, 22)
++
++    def test_a_binary_cache_timeout_is_bounded(self) -> None:
++        result, calls = self.launch(
++            "list", fetch_failure=CACHE_TIMEOUT, FETCH_ALWAYS_FAIL="1"
++        )
++
++        self.assertEqual(
++            calls,
++            [
++                self.build,
++                ["sleep", "2"],
++                self.build,
++                ["sleep", "5"],
++                self.build,
++                ["sleep", "10"],
++                self.build,
++            ],
++        )
++        self.assertEqual(result.returncode, 7)
++        self.assertEqual(result.stderr.count(CACHE_TIMEOUT), 4)
++
++    def test_a_permanent_cache_failure_is_not_retried(self) -> None:
++        result, calls = self.launch("list", fetch_failure=CACHE_NOT_FOUND)
++
++        self.assertEqual(calls, [self.build])
++        self.assertEqual(result.returncode, 7)
++        self.assertEqual(result.stderr, f"{CACHE_NOT_FOUND}\n")
++
++    def test_an_unrelated_download_timeout_is_not_retried(self) -> None:
++        result, calls = self.launch("list", fetch_failure=OTHER_TIMEOUT)
++
++        self.assertEqual(calls, [self.build])
++        self.assertEqual(result.returncode, 7)
++        self.assertEqual(result.stderr, f"{OTHER_TIMEOUT}\n")
++
++    def test_a_build_failure_after_a_cache_error_is_not_retried(self) -> None:
++        failure = (
++            f"{CACHE_TIMEOUT}\n"
++            "error: builder for '/nix/store/hash-example.drv' failed with exit code 1"
++        )
++        result, calls = self.launch("list", fetch_failure=failure)
++
++        self.assertEqual(calls, [self.build])
++        self.assertEqual(result.returncode, 7)
++        self.assertEqual(result.stderr, f"{failure}\n")
++
+     def test_another_failure_of_nix_ends_at_once_with_its_code_and_text(self) -> None:
+         result, calls = self.launch("list", fetch_failure=NO_SPACE)
+ 
