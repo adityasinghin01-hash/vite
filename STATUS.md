@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-28 14:32 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 14:51 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
@@ -173,7 +173,9 @@ Updated 2026-12-28 14:32 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - **pandas:** contributor must personally review the changes, push the test correction if still needed, verify CI and pandas-review, and request review only once ready.
 - **xarray/Dask/ProjectSmith/Doodle Desk #28 and #33/Polyglots/Podiom/agent-docs-fetch/panchi/SSOT Registry/Hugging Face Hub:** no approval needed for duplicate work; leave the existing contributors' PRs alone.
 
-## Candidate screening — 18:40 IST
+## Candidate screening
+
+- **LEO Agent [#464](https://github.com/shoaibyazdani/leo-agent/issues/464), 2026-12-28 14:51 IST:** maintainer-confirmed small repeat-parser bug. At upstream main `dced213ddcb752432d8fe1412082361eeb98ed6e` live issue header/timeline had no claim, assignee or competing PR; #453 was the sole unrelated open PR. AGENTS.md and contribution guide permit small agent-assisted code with tests, and outside #459 merged today. In an isolated cloud checkout, converted the CPython `int()` digit-limit ValueError into `ScheduleGrammarError(code="invalid_repeat")` while preserving ordinary run limits. Regression suite before: 5 failed, 9 valid controls passed; after: grammar/compiler 59 passed, all schedule tests 517 passed, 2 skipped. Full suite was interrupted at about 67% (one failure observed, not investigated); no full-suite pass claimed. **A competing [PR #467](https://github.com/shoaibyazdani/leo-agent/pull/467) opened at 14:49 IST (head `838d422c702f065717c747e152cd344bcecdef85`) during full-suite testing, explicitly closes #464, and implements the same error conversion and regressions. Stop work, no patch uploaded or submission branch created; do not rework or compete.** No upstream actions taken.
 
 - Narwhals allows AI-assisted code subject to human review, but #4385 already has PR #4386, #4381 has PR #4382, #4165 has PR #4167 and an additional contributor claim, and #4210 has PR #4212. Skip these.
 - Dask #12359 has open PR #12406 and draft PR #12703. Skip. ESLint's AI policy requires accepted issues; no unassigned accepted bug found in this check. No new patch prepared from these candidates.
