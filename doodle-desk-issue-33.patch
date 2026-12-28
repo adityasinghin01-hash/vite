@@ -1,0 +1,95 @@
+diff --git a/apps/desktop/skills/engine.test.mjs b/apps/desktop/skills/engine.test.mjs
+index c52fdc9..5e3834d 100644
+--- a/apps/desktop/skills/engine.test.mjs
++++ b/apps/desktop/skills/engine.test.mjs
+@@ -1,6 +1,7 @@
+ ﻿import { test } from "node:test"
+ import assert from "node:assert/strict"
+ import { createRequire } from "node:module"
++import childProcess from "node:child_process"
+ import {
+   mkdtemp,
+   mkdir,
+@@ -19,6 +20,53 @@ const { inspectComposition } = require("../projects.cjs")
+ if (process.platform === "win32")
+   process.env.PATH =
+     require("../platform.cjs").mediaBin + ";" + process.env.PATH
++// Exercise the synchronous language-pair check without starting Python.
++function localTranslator(t) {
++  const requests = []
++  const exec = t.mock.method(
++    childProcess,
++    "execFile",
++    (_, __, ___, callback) => ({
++      stdin: {
++        on() {},
++        end(data) {
++          requests.push(JSON.parse(data))
++          callback(null, "[]")
++        },
++      },
++    })
++  )
++  const file = require.resolve("./translate.cjs")
++  delete require.cache[file]
++  t.after(() => delete require.cache[file])
++  return { translate: require(file).translate, exec, requests }
++}
++
++for (const pair of [
++  "en-es-fr",
++  "en-es-",
++  undefined,
++  null,
++  42,
++  "en-en",
++  "xx-en",
++])
++  test(`subtitle translation rejects ${JSON.stringify(pair)}`, (t) => {
++    const { translate, exec } = localTranslator(t)
++    assert.throws(() => translate(["hi"], pair, new AbortController().signal), {
++      message: "Choose a language pair.",
++    })
++    assert.equal(exec.mock.callCount(), 0)
++  })
++
++for (const pair of ["en-es", "hi-zh"])
++  test(`subtitle translation accepts ${pair}`, async (t) => {
++    const { translate, exec, requests } = localTranslator(t)
++    await translate(["hi"], pair, new AbortController().signal)
++    assert.equal(exec.mock.callCount(), 1)
++    assert.deepEqual(requests, [[...pair.split("-"), ["hi"]]])
++  })
++
+ test("local media fixtures", async (t) => {
+   const dir = await mkdtemp(join(tmpdir(), "desk skills "))
+   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }))
+diff --git a/apps/desktop/skills/translate.cjs b/apps/desktop/skills/translate.cjs
+index 3d0da58..bf7461e 100644
+--- a/apps/desktop/skills/translate.cjs
++++ b/apps/desktop/skills/translate.cjs
+@@ -2,8 +2,10 @@
+ const languages = ["en", "es", "fr", "hi", "zh"]
+ // Only installed local packages are used. Text is passed through stdin.
+ function translate(lines, pair, signal) {
+-  const [source, target] = pair.split("-")
++  const parts = typeof pair === "string" ? pair.split("-") : []
++  const [source, target] = parts
+   if (
++    parts.length !== 2 ||
+     !languages.includes(source) ||
+     !languages.includes(target) ||
+     source === target
+diff --git a/docs/Doodle-Desk-verification.md b/docs/Doodle-Desk-verification.md
+index ed3d32b..8e589f0 100644
+--- a/docs/Doodle-Desk-verification.md
++++ b/docs/Doodle-Desk-verification.md
+@@ -56,7 +56,7 @@ The synthetic fixture uses six seconds of moving test patterns, tone, a silent i
+ | 44 | Product ad | New cut | Uses supplied copy with a ranked video montage or an ordered photo storyboard with editable motion, local product cutouts, PyCaps caption presets, Rough.js accents, and local Kokoro voiceover. |
+ | 45 | Brand consistency | New cut | Project label, font family and accent. |
+ | 46 | Reference analysis | Report | Samples stills with timestamps and estimates average color, shot length, likely cuts and frame change. |
+-| 47 | Subtitle translation | New cut | Manual translations tested. Automatic mode requires installed Python Argos language packages. |
++| 47 | Subtitle translation | New cut | Manual translations tested. Automatic mode requires installed Python Argos language packages and exactly two distinct supported language codes; invalid pairs are rejected before Python starts. |
+ | 48 | Thumbnails | Still candidates | Ranks by detail and saves a still. |
+ | 49 | Quality control | Report | Source decode and sampled warnings. Export also checks MP4 decode, duration, dimensions and expected audio. |
+ | 50 | Editing critic | Report | Timecoded suggestions based on motion, silence and exposure. |
