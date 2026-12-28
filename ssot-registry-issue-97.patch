@@ -1,0 +1,264 @@
+diff --git a/pkgs/010-views/ssot-views/src/ssot_views/graph/export_json.py b/pkgs/010-views/ssot-views/src/ssot_views/graph/export_json.py
+index e73761a..2a11dbb 100644
+--- a/pkgs/010-views/ssot-views/src/ssot_views/graph/export_json.py
++++ b/pkgs/010-views/ssot-views/src/ssot_views/graph/export_json.py
+@@ -3,84 +3,126 @@ from __future__ import annotations
+ from collections.abc import Mapping
+ 
+ from ssot_contracts.generated.python.enums import GRAPH_NODE_KIND
+-from ssot_contracts.values import records, string, strings
++from ssot_contracts.values import array, record, string, strings
++
++
++def _graph_rows(registry: Mapping[str, object], section: str) -> list[dict[str, object]]:
++    try:
++        items = array(registry.get(section, []))
++    except TypeError as exc:
++        raise ValueError(f"{section}: {exc}") from exc
++    rows: list[dict[str, object]] = []
++    for index, item in enumerate(items):
++        location = f"{section}[{index}]"
++        try:
++            row = record(item)
++        except TypeError as exc:
++            raise ValueError(f"{location}: {exc}") from exc
++        try:
++            row_id = string(row.get("id"))
++        except TypeError as exc:
++            raise ValueError(f"{location}.id: {exc}") from exc
++        if row.get("title") is not None:
++            try:
++                string(row["title"])
++            except TypeError as exc:
++                raise ValueError(f"{section}[{row_id}].title: {exc}") from exc
++        rows.append(row)
++    return rows
++
++
++def _link_ids(section: str, row: dict[str, object], field: str) -> list[str]:
++    try:
++        return strings(row.get(field, []))
++    except TypeError as exc:
++        raise ValueError(f"{section}[{row['id']}].{field}: {exc}") from exc
++
++
++def _release_boundaries(row: dict[str, object]) -> list[str]:
++    boundary_ids = _link_ids("releases", row, "boundary_ids")
++    if boundary_ids:
++        return boundary_ids
++    try:
++        return [string(row.get("boundary_id"))]
++    except TypeError as exc:
++        raise ValueError(f"releases[{row['id']}].boundary_id: {exc}") from exc
+ 
+ 
+ def build_graph_json(registry: Mapping[str, object]) -> dict[str, list[dict[str, str]]]:
+     nodes: list[dict[str, str]] = []
+     edges: list[dict[str, str]] = []
+ 
++    rows = {section: _graph_rows(registry, section) for section in GRAPH_NODE_KIND}
+     for section, kind in GRAPH_NODE_KIND.items():
+-        for row in records(registry.get(section, [])):
++        for row in rows[section]:
+             node = {"id": string(row["id"]), "kind": kind}
+             if row.get("title"):
+                 node["title"] = string(row["title"])
+             nodes.append(node)
+ 
+-    for boundary in records(registry.get("boundaries", [])):
+-        for feature_id in strings(boundary.get("feature_ids", [])):
++    for boundary in rows["boundaries"]:
++        for feature_id in _link_ids("boundaries", boundary, "feature_ids"):
+             edges.append({"type": "SCOPES", "from": string(boundary["id"]), "to": feature_id})
+-        for profile_id in strings(boundary.get("profile_ids", [])):
++        for profile_id in _link_ids("boundaries", boundary, "profile_ids"):
+             edges.append({"type": "SCOPES_PROFILE", "from": string(boundary["id"]), "to": profile_id})
+ 
+-    for profile in records(registry.get("profiles", [])):
+-        for feature_id in strings(profile.get("feature_ids", [])):
++    for profile in rows["profiles"]:
++        for feature_id in _link_ids("profiles", profile, "feature_ids"):
+             edges.append({"type": "BUNDLES", "from": string(profile["id"]), "to": feature_id})
+-        for nested_profile_id in strings(profile.get("profile_ids", [])):
++        for nested_profile_id in _link_ids("profiles", profile, "profile_ids"):
+             edges.append({"type": "COMPOSES", "from": string(profile["id"]), "to": nested_profile_id})
+ 
+-    for release in records(registry.get("releases", [])):
+-        boundary_ids = release.get("boundary_ids") or [release["boundary_id"]]
+-        for boundary_id in dict.fromkeys(strings(boundary_ids)):
++    for release in rows["releases"]:
++        for boundary_id in dict.fromkeys(_release_boundaries(release)):
+             edges.append({"type": "USES_BOUNDARY", "from": string(release["id"]), "to": boundary_id})
+-        for claim_id in strings(release.get("claim_ids", [])):
++        for claim_id in _link_ids("releases", release, "claim_ids"):
+             edges.append({"type": "PUBLISHES", "from": string(release["id"]), "to": claim_id})
+-        for evidence_id in strings(release.get("evidence_ids", [])):
++        for evidence_id in _link_ids("releases", release, "evidence_ids"):
+             edges.append({"type": "INCLUDES", "from": string(release["id"]), "to": evidence_id})
+ 
+-    for feature in records(registry.get("features", [])):
+-        for parent_feature_id in strings(feature.get("parent_feature_ids", [])):
++    for feature in rows["features"]:
++        for parent_feature_id in _link_ids("features", feature, "parent_feature_ids"):
+             edges.append({"type": "CONTAINS", "from": parent_feature_id, "to": string(feature["id"])})
+-        for spec_id in strings(feature.get("spec_ids", [])):
++        for spec_id in _link_ids("features", feature, "spec_ids"):
+             edges.append({"type": "SPECIFIED_BY", "from": string(feature["id"]), "to": spec_id})
+-        for required_feature_id in strings(feature.get("requires", [])):
++        for required_feature_id in _link_ids("features", feature, "requires"):
+             edges.append({"type": "REQUIRES", "from": string(feature["id"]), "to": required_feature_id})
+-        for test_id in strings(feature.get("test_ids", [])):
++        for test_id in _link_ids("features", feature, "test_ids"):
+             edges.append({"type": "COVERED_BY", "from": string(feature["id"]), "to": test_id})
+ 
+-    spec_lookup = {string(spec["id"]): spec for spec in records(registry.get("specs", []))}
+-    for spec in records(registry.get("specs", [])):
+-        for adr_id in strings(spec.get("adr_ids", [])):
++    spec_lookup = {string(spec["id"]): spec for spec in rows["specs"]}
++    for spec in rows["specs"]:
++        for adr_id in _link_ids("specs", spec, "adr_ids"):
+             edges.append({"type": "DECIDED_BY", "from": string(spec["id"]), "to": adr_id})
+ 
+-    for feature in records(registry.get("features", [])):
++    for feature in rows["features"]:
+         derived_adr_ids: set[str] = set()
+-        for spec_id in strings(feature.get("spec_ids", [])):
++        for spec_id in _link_ids("features", feature, "spec_ids"):
+             spec = spec_lookup.get(spec_id)
+             if spec is None:
+                 continue
+-            derived_adr_ids.update(strings(spec.get("adr_ids", [])))
++            derived_adr_ids.update(_link_ids("specs", spec, "adr_ids"))
+         for adr_id in sorted(derived_adr_ids):
+             edges.append({"type": "DECIDED_BY", "from": string(feature["id"]), "to": adr_id})
+ 
+-    for claim in records(registry.get("claims", [])):
+-        for feature_id in strings(claim.get("feature_ids", [])):
++    for claim in rows["claims"]:
++        for feature_id in _link_ids("claims", claim, "feature_ids"):
+             edges.append({"type": "ASSERTS", "from": string(claim["id"]), "to": feature_id})
+ 
+-    for evidence in records(registry.get("evidence", [])):
+-        for test_id in strings(evidence.get("test_ids", [])):
++    for evidence in rows["evidence"]:
++        for test_id in _link_ids("evidence", evidence, "test_ids"):
+             edges.append({"type": "PRODUCES", "from": test_id, "to": string(evidence["id"])})
+-        for claim_id in strings(evidence.get("claim_ids", [])):
++        for claim_id in _link_ids("evidence", evidence, "claim_ids"):
+             edges.append({"type": "SUPPORTS", "from": string(evidence["id"]), "to": claim_id})
+ 
+-    for issue in records(registry.get("issues", [])):
++    for issue in rows["issues"]:
+         for section_key in ("feature_ids", "claim_ids", "test_ids", "evidence_ids", "risk_ids"):
+-            for target_id in strings(issue.get(section_key, [])):
++            for target_id in _link_ids("issues", issue, section_key):
+                 edges.append({"type": "AFFECTS", "from": string(issue["id"]), "to": target_id})
+ 
+-    for risk in records(registry.get("risks", [])):
++    for risk in rows["risks"]:
+         for section_key in ("feature_ids", "claim_ids", "test_ids", "evidence_ids", "issue_ids"):
+-            for target_id in strings(risk.get(section_key, [])):
++            for target_id in _link_ids("risks", risk, section_key):
+                 edges.append({"type": "AFFECTS", "from": string(risk["id"]), "to": target_id})
+ 
+     return {
+diff --git a/tests/integration/test_cli_graph.py b/tests/integration/test_cli_graph.py
+index dff2ff1..832be43 100644
+--- a/tests/integration/test_cli_graph.py
++++ b/tests/integration/test_cli_graph.py
+@@ -8,6 +8,46 @@ from tests.helpers import run_cli, temp_repo_from_fixture
+ 
+ 
+ class CliGraphSurfaceTests(unittest.TestCase):
++    def test_graph_reports_malformed_input_without_writing(self) -> None:
++        cases = [
++            ("spec_ids", [123], "feat:rfc.9000.connection-migration", "list of strings"),
++            ("id", 123, "[0]", "string"),
++            ("title", 123, "feat:rfc.9000.connection-migration", "string"),
++        ]
++        commands = [
++            ("export", "--format", "json"),
++            ("export", "--format", "dot"),
++            ("export", "--format", "svg"),
++            ("lineage",),
++        ]
++        for field, value, row, expected in cases:
++            with temp_repo_from_fixture("repo_valid") as temp_dir:
++                repo = Path(temp_dir) / "repo"
++                source = repo / ".ssot" / "registry.json"
++                registry = json.loads(source.read_text(encoding="utf-8"))
++                registry["features"][0][field] = value
++                source.write_text(json.dumps(registry), encoding="utf-8")
++                original = source.read_bytes()
++                output = repo / "graph-output"
++                for command in commands:
++                    for existing in (False, True):
++                        with self.subTest(field=field, command=command, existing=existing):
++                            output.unlink(missing_ok=True)
++                            if existing:
++                                output.write_text("existing artifact", encoding="utf-8")
++                            result = run_cli("graph", *command, str(repo), "--output", str(output))
++                            self.assertEqual(result.returncode, 1, result.stderr)
++                            self.assertNotIn("Traceback", result.stderr)
++                            payload = json.loads(result.stdout)
++                            self.assertFalse(payload["passed"])
++                            for detail in ("features", row, field, expected):
++                                self.assertIn(detail, payload["error"])
++                            if existing:
++                                self.assertEqual(output.read_text(encoding="utf-8"), "existing artifact")
++                            else:
++                                self.assertFalse(output.exists())
++                            self.assertEqual(source.read_bytes(), original)
++
+     def test_graph_surface(self) -> None:
+         temp_dir = temp_repo_from_fixture("repo_valid")
+         self.addCleanup(temp_dir.cleanup)
+diff --git a/tests/unit/test_graph_export.py b/tests/unit/test_graph_export.py
+index 2e30bdb..31c68ff 100644
+--- a/tests/unit/test_graph_export.py
++++ b/tests/unit/test_graph_export.py
+@@ -14,6 +14,44 @@ from tests.helpers import temp_repo_from_fixture
+ 
+ 
+ class GraphExportTests(unittest.TestCase):
++    def test_graph_rejects_malformed_nodes_and_links(self) -> None:
++        cases = [
++            ({"features": [{"id": 123}]}, r"features.*0.*id.*string"),
++            ({"features": [{}]}, r"features.*0.*id.*string"),
++            ({"features": [{"id": "feat:demo", "title": 123}]}, r"features.*feat:demo.*title.*string"),
++            ({"features": [{"id": "feat:demo", "title": 0}]}, r"features.*feat:demo.*title.*string"),
++            ({"features": [{"id": "feat:demo", "spec_ids": [123]}]}, r"features.*feat:demo.*spec_ids.*list of strings"),
++            ({"features": [{"id": "feat:demo", "spec_ids": "spc:demo"}]}, r"features.*feat:demo.*spec_ids.*list of strings"),
++            ({"features": [123]}, r"features.*0.*object"),
++            ({"features": 123}, r"features.*array"),
++            ({"releases": [{"id": "rel:demo", "boundary_ids": 0, "boundary_id": "bnd:demo"}]},
++             r"releases.*rel:demo.*boundary_ids.*list of strings"),
++            ({"releases": [{"id": "rel:demo", "boundary_ids": []}]}, r"releases.*rel:demo.*boundary_id.*string"),
++            ({"risks": [{"id": "rsk:demo", "issue_ids": ["iss:one", 123]}]}, r"risks.*rsk:demo.*issue_ids.*list of strings"),
++        ]
++        for registry, error in cases:
++            for builder in (build_graph_json, build_graph_dot):
++                with (
++                    self.subTest(registry=registry, builder=builder.__name__),
++                    self.assertRaisesRegex(ValueError, error),
++                ):
++                    builder(registry)
++
++    def test_graph_preserves_optional_title_and_legacy_boundary(self) -> None:
++        registry = {
++            "features": [{"id": "feat:untitled"}, {"id": "feat:empty", "title": ""}, {"id": "feat:null", "title": None}],
++            "releases": [
++                {"id": "rel:demo", "boundary_id": "bnd:demo"},
++                {"id": "rel:empty", "boundary_id": "bnd:demo", "boundary_ids": []},
++            ],
++        }
++        graph = build_graph_json(registry)
++        self.assertIn({"id": "feat:untitled", "kind": "feature"}, graph["nodes"])
++        self.assertIn({"id": "feat:empty", "kind": "feature"}, graph["nodes"])
++        self.assertIn({"id": "feat:null", "kind": "feature"}, graph["nodes"])
++        for release in ("rel:demo", "rel:empty"):
++            self.assertIn({"type": "USES_BOUNDARY", "from": release, "to": "bnd:demo"}, graph["edges"])
++
+     def test_graph_export_json(self) -> None:
+         temp_dir = temp_repo_from_fixture("repo_valid")
+         self.addCleanup(temp_dir.cleanup)
