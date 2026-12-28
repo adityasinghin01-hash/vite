@@ -1,0 +1,141 @@
+diff --git a/docs/user-guide/visualizations.md b/docs/user-guide/visualizations.md
+index 6a57d24..0534404 100644
+--- a/docs/user-guide/visualizations.md
++++ b/docs/user-guide/visualizations.md
+@@ -34,7 +34,7 @@ The `backend` parameter selects which rendering engine to use. Manim is only imp
+ |-------------|-----------------|-------------|
+ | `backend`   | `"matplotlib"`  | `"matplotlib"` or `"manim"` |
+ | `save_path` | `None`          | Directory for output files. If `None`, matplotlib shows interactively and manim saves to `./media`. |
+-| `quality`   | `"medium"`      | Render quality: `"low"`, `"medium"`, `"high"`, or `"production"` (manim only) |
++| `quality`   | `"medium"`      | Render quality: `"low"`, `"medium"`, `"high"`, or `"production"` (manim only). Other values raise `ValueError`. |
+ | `figsize`   | `(8, 8)`        | Figure size in inches (matplotlib only) |
+ | `include_extra_files` | `False` | Keep manim's scratch directories next to the output (manim only) |
+ | `output_format` | `None` | `"mp4"` (the default) or `"gif"` (manim only) |
+diff --git a/panchi/visualizations/animator.py b/panchi/visualizations/animator.py
+index 02b1723..ffe886c 100644
+--- a/panchi/visualizations/animator.py
++++ b/panchi/visualizations/animator.py
+@@ -30,6 +30,20 @@ def _build_backend(
+     output_format: str | None,
+ ):
+     """Construct a 2D or 3D backend from the facade's constructor arguments."""
++    if backend not in ("matplotlib", "manim"):
++        raise ValueError(
++            f"Unknown backend '{backend}'. Choose 'matplotlib' or 'manim'."
++        )
++
++    valid_qualities: tuple[str, ...] = ("low", "medium", "high")
++    if backend == "manim":
++        valid_qualities += ("production",)
++    if quality not in valid_qualities:
++        choices = ", ".join(repr(value) for value in valid_qualities)
++        raise ValueError(
++            f"Unknown quality {quality!r} for the {backend} backend. Choose {choices}."
++        )
++
+     if backend == "matplotlib":
+         if output_format is not None:
+             raise ValueError(
+@@ -45,7 +59,7 @@ def _build_backend(
+                 _MatplotlibBackend3D as backend_class,
+             )
+         return backend_class(save_path=save_path, quality=quality, figsize=figsize)
+-    if backend == "manim":
++    else:
+         if output_format not in (None, "mp4", "gif"):
+             raise ValueError(
+                 f"Unknown output_format {output_format!r}. Choose 'mp4' or 'gif'."
+@@ -64,7 +78,6 @@ def _build_backend(
+             include_extra_files=include_extra_files,
+             output_format=output_format or "mp4",
+         )
+-    raise ValueError(f"Unknown backend '{backend}'. Choose 'matplotlib' or 'manim'.")
+ 
+ 
+ def _to_float_vector(vector: Vector) -> Vector:
+@@ -694,6 +707,11 @@ class Animator2D(_Animator):
+         backend every method returns the saved file, which plays inline
+         when it is the last value in a Jupyter cell.
+ 
++    Raises
++    ------
++    ValueError
++        If the backend, render quality, or output format is unsupported.
++
+     Examples
+     --------
+     >>> from panchi import Vector, Matrix
+@@ -732,6 +750,11 @@ class Animator3D(_Animator):
+         backend every method returns the saved file, which plays inline
+         when it is the last value in a Jupyter cell.
+ 
++    Raises
++    ------
++    ValueError
++        If the backend, render quality, or output format is unsupported.
++
+     Examples
+     --------
+     >>> from panchi import Vector
+diff --git a/tests/test_animator_quality.py b/tests/test_animator_quality.py
+new file mode 100644
+index 0000000..fd03411
+--- /dev/null
++++ b/tests/test_animator_quality.py
+@@ -0,0 +1,56 @@
++"""Render quality is validated at the facade before loading a backend."""
++
++import sys
++from types import ModuleType
++
++import pytest
++
++from panchi.visualizations import Animator2D, Animator3D
++
++
++@pytest.mark.parametrize("cls", [Animator2D, Animator3D])
++@pytest.mark.parametrize(
++    ("backend", "quality", "valid"),
++    [
++        ("matplotlib", "ultra", ("low", "medium", "high")),
++        ("matplotlib", "production", ("low", "medium", "high")),
++        ("manim", "ultra", ("low", "medium", "high", "production")),
++    ],
++)
++def test_invalid_quality(cls, backend, quality, valid):
++    with pytest.raises(ValueError, match="Unknown quality") as exc:
++        cls(backend=backend, quality=quality)
++
++    message = str(exc.value)
++    assert backend in message
++    assert repr(quality) in message
++    assert ", ".join(repr(value) for value in valid) in message
++
++
++@pytest.mark.parametrize("cls", [Animator2D, Animator3D])
++@pytest.mark.parametrize(
++    ("quality", "dpi"), [("low", 72), ("medium", 100), ("high", 150)]
++)
++def test_matplotlib_quality(cls, quality, dpi):
++    animator = cls(quality=quality)
++
++    assert animator._backend.quality == quality
++    assert animator._backend._dpi == dpi
++
++
++@pytest.mark.parametrize(("cls", "dims"), [(Animator2D, 2), (Animator3D, 3)])
++@pytest.mark.parametrize("quality", ["low", "medium", "high", "production"])
++def test_manim_quality(cls, dims, quality, monkeypatch):
++    # Check the facade's delegation without installing or rendering with manim.
++    module = ModuleType(f"panchi.visualizations.backends.manim_{dims}d")
++
++    class Backend:
++        def __init__(self, **kwargs):
++            self.quality = kwargs["quality"]
++
++    setattr(module, f"_ManimBackend{dims}D", Backend)
++    monkeypatch.setitem(sys.modules, module.__name__, module)
++
++    animator = cls(backend="manim", quality=quality)
++
++    assert animator._backend.quality == quality
