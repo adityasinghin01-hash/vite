@@ -1,0 +1,160 @@
+diff --git a/src/components/divider/features.ts b/src/components/divider/features.ts
+index a1a72ec..8fa0f70 100644
+--- a/src/components/divider/features.ts
++++ b/src/components/divider/features.ts
+@@ -99,9 +99,11 @@ export const withInset = (config: DividerConfig) =>
+       return this;
+     },
+ 
+-    setInset(insetStart?: number, insetEnd?: number) {
+-      if (insetStart !== undefined) config.insetStart = insetStart;
+-      if (insetEnd !== undefined) config.insetEnd = insetEnd;
++    setInset(insetStart?: number | null, insetEnd?: number | null) {
++      if (insetStart === null) delete config.insetStart;
++      else if (insetStart !== undefined) config.insetStart = insetStart;
++      if (insetEnd === null) delete config.insetEnd;
++      else if (insetEnd !== undefined) config.insetEnd = insetEnd;
+       applyLayout(component, config);
+       return this;
+     }
+diff --git a/src/components/divider/types.ts b/src/components/divider/types.ts
+index f0d552e..200eb13 100644
+--- a/src/components/divider/types.ts
++++ b/src/components/divider/types.ts
+@@ -82,7 +82,8 @@ export interface DividerInset {
+    * Sets custom inset values for the divider
+    * 
+    * Allows fine-grained control over inset spacing, overriding the default values
+-   * applied by the variant. Only applies if variant is 'inset' or 'middle-inset'.
++   * applied by the variant, including full-width. Pass null to restore a side's
++   * variant default, or omit a side (undefined) to leave it unchanged.
+    * 
+    * @param insetStart - Start inset value in pixels (left for horizontal, top for vertical)
+    * @param insetEnd - End inset value in pixels (right for horizontal, bottom for vertical)
+@@ -95,7 +96,7 @@ export interface DividerInset {
+    * divider.setInset(24, 8); // 24px from start, 8px from end
+    * ```
+    */
+-  setInset(insetStart?: number, insetEnd?: number): this;
++  setInset(insetStart?: number | null, insetEnd?: number | null): this;
+ }
+ 
+ /** The style slice. See DividerOrientation for why these are split. */
+diff --git a/src/elements/divider.ts b/src/elements/divider.ts
+index e260890..71657ce 100644
+--- a/src/elements/divider.ts
++++ b/src/elements/divider.ts
+@@ -31,8 +31,16 @@ const dividerSpec = {
+       update: (c, v) => void c.setOrientation(v === "vertical" ? "vertical" : "horizontal"),
+     },
+     variant: { type: "string", config: "variant", update: (c, v) => void c.setVariant(variant(v)) },
+-    "inset-start": { type: "number", config: "insetStart" },
+-    "inset-end": { type: "number", config: "insetEnd" },
++    "inset-start": {
++      type: "number",
++      config: "insetStart",
++      update: (c, v) => void c.setInset(v === null ? null : Number(v)),
++    },
++    "inset-end": {
++      type: "number",
++      config: "insetEnd",
++      update: (c, v) => void c.setInset(undefined, v === null ? null : Number(v)),
++    },
+     thickness: { type: "number", config: "thickness", update: (c, v) => void c.setThickness(Number(v ?? 1)) },
+     color: { type: "string", config: "color", update: (c, v) => void c.setColor(String(v ?? "")) },
+   },
+diff --git a/test/elements/divider.test.ts b/test/elements/divider.test.ts
+new file mode 100644
+index 0000000..493c187
+--- /dev/null
++++ b/test/elements/divider.test.ts
+@@ -0,0 +1,89 @@
++import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
++import { JSDOM } from "jsdom";
++import { createElementClass } from "../../src/elements/define";
++import { dividerElement } from "../../src/elements/divider";
++
++const dom = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true });
++const globals = {
++  window: dom.window,
++  document: dom.window.document,
++  HTMLElement: dom.window.HTMLElement,
++  Element: dom.window.Element,
++  Node: dom.window.Node,
++  Event: dom.window.Event,
++  CustomEvent: dom.window.CustomEvent,
++  MutationObserver: dom.window.MutationObserver,
++  getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
++};
++const previous = new Map<string, PropertyDescriptor | undefined>();
++
++beforeAll(() => {
++  for (const [key, value] of Object.entries(globals)) {
++    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
++    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
++  }
++  dom.window.customElements.define("test-divider-insets", createElementClass(dividerElement.spec));
++});
++
++afterEach(async () => {
++  dom.window.document.body.replaceChildren();
++  await Promise.resolve();
++});
++
++afterAll(() => {
++  for (const [key, descriptor] of previous) {
++    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
++    else Reflect.deleteProperty(globalThis, key);
++  }
++  dom.window.close();
++});
++
++for (const orientation of ["horizontal", "vertical"] as const) {
++  for (const variant of ["full-width", "inset", "middle-inset"] as const) {
++    test(`divider updates and clears each inset in place (${orientation}, ${variant})`, () => {
++      const host = document.createElement("test-divider-insets");
++      host.setAttribute("orientation", orientation);
++      host.setAttribute("variant", variant);
++      host.setAttribute("inset-start", "16");
++      host.setAttribute("inset-end", "8");
++      document.body.append(host);
++      const hr = host.shadowRoot!.querySelector("hr")!;
++      expect(hr).not.toBeNull();
++      const start = orientation === "horizontal" ? "marginInlineStart" : "marginBlockStart";
++      const end = orientation === "horizontal" ? "marginInlineEnd" : "marginBlockEnd";
++      const main = orientation === "horizontal" ? "width" : "height";
++      const check = (startValue: string, endValue: string, size: string) => {
++        expect(host.shadowRoot!.querySelector("hr")).toBe(hr);
++        expect(hr.style[start]).toBe(startValue);
++        expect(hr.style[end]).toBe(endValue);
++        expect(hr.style[main]).toBe(size);
++      };
++
++      check("16px", "8px", "calc(100% - 24px)");
++      host.setAttribute("inset-start", "24");
++      check("24px", "8px", "calc(100% - 32px)");
++      host.setAttribute("inset-end", "12");
++      check("24px", "12px", "calc(100% - 36px)");
++      host.removeAttribute("inset-start");
++      check(variant === "full-width" ? "0px" : "16px", "12px",
++        variant === "full-width" ? "calc(100% - 12px)" : "calc(100% - 28px)");
++      host.removeAttribute("inset-end");
++      if (variant === "full-width") check("", "", "100%");
++      else if (variant === "inset") check("16px", "0px", "calc(100% - 16px)");
++      else check("16px", "16px", "calc(100% - 32px)");
++      host.setAttribute("inset-start", "24");
++      host.setAttribute("inset-end", "8");
++      check("24px", "8px", "calc(100% - 32px)");
++      host.removeAttribute("inset-end");
++      check("24px", variant === "middle-inset" ? "16px" : "0px",
++        variant === "middle-inset" ? "calc(100% - 40px)" : "calc(100% - 24px)");
++      host.setAttribute("inset-start", "0");
++      check("0px", variant === "middle-inset" ? "16px" : "0px",
++        variant === "middle-inset" ? "calc(100% - 16px)" : "calc(100% - 0px)");
++      host.setAttribute("inset-start", "bad");
++      if (variant === "full-width") check("", "", "100%");
++      else if (variant === "inset") check("16px", "0px", "calc(100% - 16px)");
++      else check("16px", "16px", "calc(100% - 32px)");
++    });
++  }
++}
