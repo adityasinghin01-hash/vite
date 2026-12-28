@@ -1,0 +1,94 @@
+diff --git a/app/CHANGELOG.md b/app/CHANGELOG.md
+index 29f7a70..70a0a1c 100644
+--- a/app/CHANGELOG.md
++++ b/app/CHANGELOG.md
+@@ -14,6 +14,10 @@ Entries say what changed. For why and how, read the commit.
+ 
+ - Fetch records the project path in the `X-Polyglots-Project` header of downloaded .po files.
+ 
++### Fixed
++
++- A .po file without a header entry is refused with a message naming the file, rather than a TypeError.
++
+ ## [1.15.0] - 2026-12-27
+ 
+ ### Added
+diff --git a/app/src/po/po-file.ts b/app/src/po/po-file.ts
+index d76cf95..a9fd7b4 100644
+--- a/app/src/po/po-file.ts
++++ b/app/src/po/po-file.ts
+@@ -181,7 +181,7 @@ function decode(buffer: Buffer, charset: string): string {
+ }
+ 
+ export class PoFile {
+-  // Still 2 when the header is missing, so a catalogue with no plural entries
++  // Still 2 when Plural-Forms is missing, so a catalogue with no plural entries
+   // runs, and keys its cache, exactly as it always has. Whatever depends on
+   // the count being right checks declaredNplurals instead.
+   readonly nplurals: number
+@@ -194,6 +194,12 @@ export class PoFile {
+     readonly raw: GetTextTranslations,
+     readonly order: Map<string, number> = new Map(),
+   ) {
++    // The parser's type declares headers, but a file without the empty msgid
++    // entry has no headers object at runtime. Refuse it rather than invent
++    // catalogue metadata when saving.
++    if (raw.headers === undefined) {
++      throw new Error(`${path} has no .po header entry (msgid "")`)
++    }
+     const header = raw.headers['Plural-Forms']?.trim()
+     this.pluralForms = header ? header : undefined
+     this.declaredNplurals = declaredNplurals(header)
+diff --git a/app/src/tui/whats-new.ts b/app/src/tui/whats-new.ts
+index 5d8178d..8d5f3d6 100644
+--- a/app/src/tui/whats-new.ts
++++ b/app/src/tui/whats-new.ts
+@@ -13,6 +13,7 @@ import { isNewer } from '../update/index.js'
+ // flags, and a patch like "the entry table is no longer written" is right
+ // there and noise here.
+ export const WHATS_NEW: Readonly<Record<string, readonly string[]>> = {
++  unreleased: ['A .po with no header names the affected file'],
+   '1.15.0': ['Find a project by name in Fetch', 'Locale rules: review old approved strings'],
+   '1.14.0': [
+     'Setup installs and connects your AI for you',
+diff --git a/app/test/po/po-file.test.ts b/app/test/po/po-file.test.ts
+index b5d92c8..5c8d4ed 100644
+--- a/app/test/po/po-file.test.ts
++++ b/app/test/po/po-file.test.ts
+@@ -23,7 +23,35 @@ describe('loadPo', () => {
+     expect(file.headers['Language']).toBe('tr')
+   })
+ 
+-  it('defaults nplurals to 2 when the header is absent', async () => {
++  it('refuses a catalogue without a header entry with a file-specific message', async () => {
++    const dir = await mkdtemp(join(tmpdir(), 'polyglots-po-'))
++    try {
++      const path = join(dir, 'no-header.po')
++      const src = 'msgid "Hello"\nmsgstr "Merhaba"\n'
++      await writeFile(path, src)
++      await expect(loadPo(path)).rejects.toThrow(`${path} has no .po header entry`)
++      expect(await readFile(path, 'utf8')).toBe(src)
++    } finally {
++      await rm(dir, { recursive: true, force: true })
++    }
++  })
++
++  it('accepts a present but empty header entry', async () => {
++    const dir = await mkdtemp(join(tmpdir(), 'polyglots-po-'))
++    try {
++      const path = join(dir, 'empty-header.po')
++      await writeFile(path, 'msgid ""\nmsgstr ""\n\nmsgid "Hello"\nmsgstr "Merhaba"\n')
++      const file = await loadPo(path)
++      expect(file.headers).toEqual({})
++      expect(file.declaredNplurals).toBeUndefined()
++      expect(file.nplurals).toBe(2)
++      expect(file.units('all').map((unit) => unit.msgid)).toEqual(['Hello'])
++    } finally {
++      await rm(dir, { recursive: true, force: true })
++    }
++  })
++
++  it('defaults nplurals to 2 when Plural-Forms is absent', async () => {
+     const dir = await mkdtemp(join(tmpdir(), 'polyglots-po-'))
+     const path = join(dir, 'no-plural.po')
+     const src = (await readFile(fixture, 'utf8')).replace(/"Plural-Forms:[^\n]*\n/, '')
