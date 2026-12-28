@@ -1,0 +1,154 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 39c4b07..920279c 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,6 +6,10 @@ All notable changes to this project are listed here. The format follows
+ 
+ ## [Unreleased]
+ 
++### Fixed
++- `--max-pages` now also limits pages from `llms.txt`, `llms-full.txt`, and sitemaps.
++  The requested page counts toward the limit, and omitted pages are reported.
++
+ ## [0.1.7] - 2026-12-28
+ 
+ ### Added
+diff --git a/docs_fetch.py b/docs_fetch.py
+index 8d8870f..eeb07ee 100644
+--- a/docs_fetch.py
++++ b/docs_fetch.py
+@@ -1046,6 +1046,9 @@ def main(argv=None, fetcher_class=Fetcher):
+     if not (a.url or a.list or a.repo or a.split_only):
+         ap.print_usage()
+         return 3
++    if a.url and a.max_pages < 1:
++        print("--max-pages must be at least 1")
++        return 3
+     if a.split_tokens is not None and a.split_tokens < MIN_SPLIT_TOKENS:
+         print("--split-tokens must be at least %d" % MIN_SPLIT_TOKENS)
+         return 3
+@@ -1104,7 +1107,14 @@ def main(argv=None, fetcher_class=Fetcher):
+         domain = p.netloc.lower()
+         urls, meta = discover(b, u, prefix, log)
+         if urls:
+-            results = crawl(b, [u] + urls, [(domain, prefix)], 0, a.max_pages + 1, meta.get("sitemap_lastmod", {}))
++            # Keep the requested page first, deduplicate as crawl() does, then
++            # apply the same page budget before queuing any index entries.
++            seeds = list(dict.fromkeys([u] + urls))
++            if len(seeds) > a.max_pages:
++                log.append("--max-pages %d: %d of %d pages left out"
++                           % (a.max_pages, len(seeds) - a.max_pages, len(seeds)))
++            results = crawl(b, seeds[:a.max_pages], [(domain, prefix)], 0, a.max_pages,
++                            meta.get("sitemap_lastmod", {}))
+         else:
+             depth = 2 if a.depth is None else a.depth
+             log.append("links from %s down to depth %d" % (prefix, depth))
+diff --git a/skills/fetch-docs/scripts/docs_fetch.py b/skills/fetch-docs/scripts/docs_fetch.py
+index 8d8870f..eeb07ee 100644
+--- a/skills/fetch-docs/scripts/docs_fetch.py
++++ b/skills/fetch-docs/scripts/docs_fetch.py
+@@ -1046,6 +1046,9 @@ def main(argv=None, fetcher_class=Fetcher):
+     if not (a.url or a.list or a.repo or a.split_only):
+         ap.print_usage()
+         return 3
++    if a.url and a.max_pages < 1:
++        print("--max-pages must be at least 1")
++        return 3
+     if a.split_tokens is not None and a.split_tokens < MIN_SPLIT_TOKENS:
+         print("--split-tokens must be at least %d" % MIN_SPLIT_TOKENS)
+         return 3
+@@ -1104,7 +1107,14 @@ def main(argv=None, fetcher_class=Fetcher):
+         domain = p.netloc.lower()
+         urls, meta = discover(b, u, prefix, log)
+         if urls:
+-            results = crawl(b, [u] + urls, [(domain, prefix)], 0, a.max_pages + 1, meta.get("sitemap_lastmod", {}))
++            # Keep the requested page first, deduplicate as crawl() does, then
++            # apply the same page budget before queuing any index entries.
++            seeds = list(dict.fromkeys([u] + urls))
++            if len(seeds) > a.max_pages:
++                log.append("--max-pages %d: %d of %d pages left out"
++                           % (a.max_pages, len(seeds) - a.max_pages, len(seeds)))
++            results = crawl(b, seeds[:a.max_pages], [(domain, prefix)], 0, a.max_pages,
++                            meta.get("sitemap_lastmod", {}))
+         else:
+             depth = 2 if a.depth is None else a.depth
+             log.append("links from %s down to depth %d" % (prefix, depth))
+diff --git a/tests/test_docs_fetch.py b/tests/test_docs_fetch.py
+index 0b2823a..6f9f206 100644
+--- a/tests/test_docs_fetch.py
++++ b/tests/test_docs_fetch.py
+@@ -113,6 +113,10 @@ class H(BaseHTTPRequestHandler):
+             body = ("<html><head>%s</head><body><main><h1>Caf\xe9</h1>"
+                     "<p>d\xe9j\xe0 vu</p></main></body></html>" % meta)
+             return self.send_bytes(200, body.encode("iso-8859-1"), ctype)
++        if path == "/full/llms-full.txt":
++            return self.send(200, "# Full index\n- [One](/full/one.md)\n- [Two](/full/two.md)\n", MD)
++        if path in ("/full/start.md", "/full/one.md", "/full/two.md"):
++            return self.send(200, "# " + path, MD)
+         if path == "/a/llms.txt":
+             items = "\n".join("- [Page %d](%s/a/p%d.md): part %d" % (i, base, i, i) for i in range(1, N + 1))
+             return self.send(200, "# Doc A\n\n## Pages\n\n%s\n- [Limit](/a/limit.md)\n- [Broken](/a/broken.md)\n"
+@@ -295,6 +299,63 @@ class DocsFetchTest(unittest.TestCase):
+         _, _, idx, _, _ = self.run_main("d0", ["--url", self.base + "/d/", "--depth", "0"])
+         self.assertEqual(sorted(idx), ["/d/"])
+ 
++    def test_max_pages_limits_llms_index(self):
++        rc, lines, idx, _, _ = self.run_main("limit_llms", ["--url", self.base + "/a/",
++                                                           "--max-pages", "5"])
++        self.assertEqual(list(idx), ["/a/"] + ["/a/p%d.md" % i for i in range(1, 5)])
++        self.assertEqual(rc, 0)
++        self.assertEqual(STATE["hits"]["/a/p5.md"], 0)
++        self.assertEqual(STATE["hits"]["/a/broken.md"], 0)
++        self.assertIn("  discovery: --max-pages 5: 11 of 16 pages left out", lines)
++
++    def test_max_pages_limits_llms_full(self):
++        rc, lines, idx, _, _ = self.run_main("limit_full", ["--url", self.base + "/full/start.md",
++                                                           "--max-pages", "2"])
++        self.assertEqual(list(idx), ["/full/start.md", "/full/one.md"])
++        self.assertEqual(rc, 0)
++        self.assertEqual(STATE["hits"]["/full/two.md"], 0)
++        self.assertIn("  discovery: --max-pages 2: 1 of 3 pages left out", lines)
++
++    def test_max_pages_limits_sitemap(self):
++        rc, lines, idx, _, _ = self.run_main("limit_sitemap", ["--url", self.base + "/s/",
++                                                              "--max-pages", "2"])
++        self.assertEqual(list(idx), ["/s/", "/s/one"])
++        self.assertEqual(rc, 0)
++        self.assertEqual(STATE["hits"]["/s/two"], 0)
++        self.assertEqual(idx["/s/one"]["date"], "2026-08-15")
++        self.assertIn("  discovery: --max-pages 2: 1 of 3 pages left out", lines)
++
++    def test_max_pages_keeps_start_page_and_counts_it_once(self):
++        for limit, expected in ((1, ["/s/two"]), (2, ["/s/two", "/s/one"]),
++                                (10, ["/s/two", "/s/one"])):
++            with self.subTest(limit=limit):
++                rc, lines, idx, _, _ = self.run_main("limit_start_%d" % limit,
++                                                     ["--url", self.base + "/s/two", "--max-pages", str(limit)])
++                self.assertEqual(list(idx), expected)
++                self.assertEqual(rc, 0)
++                if limit == 1:
++                    self.assertIn("  discovery: --max-pages 1: 1 of 2 pages left out", lines)
++                    self.assertEqual(STATE["hits"]["/s/one"], 0)
++                else:
++                    self.assertFalse(any("pages left out" in line for line in lines), lines)
++
++    def test_max_pages_rejects_nonpositive_url_limit(self):
++        for limit in ("0", "-1"):
++            with self.subTest(limit=limit):
++                rc, lines, idx, _, _ = self.run_main("invalid_" + limit,
++                                                     ["--url", self.base + "/s/", "--max-pages", limit])
++                self.assertEqual(rc, 3)
++                self.assertEqual(idx, {})
++                self.assertEqual(STATE["hits"], {})
++                self.assertIn("--max-pages must be at least 1", lines)
++
++    def test_max_pages_link_crawl_unchanged(self):
++        rc, _, idx, _, _ = self.run_main("limit_links", ["--url", self.base + "/d/",
++                                                         "--depth", "2", "--max-pages", "2"])
++        self.assertEqual(list(idx), ["/d/", "/d/n1"])
++        self.assertEqual(STATE["hits"]["/d/n2"], 0)
++        self.assertEqual(rc, 0)
++
+     def test_sitemap_list_and_nothing_found(self):
+         rc, _, idx, _, _ = self.run_main("s", ["--url", self.base + "/s/"])
+         self.assertEqual(rc, 0)
