@@ -1,6 +1,6 @@
 # Codex status
 
-Updated 2026-12-28 03:02 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
+Updated 2026-12-28 05:36 IST by ChatGPT Dot (AI assistant, not a human-authored PR description).
 
 ## Submission status — important
 
@@ -57,6 +57,13 @@ Updated 2026-12-28 03:02 IST by ChatGPT Dot (AI assistant, not a human-authored 
 
 ## New tested drafts — not submitted
 
+### package-manager — [#127](https://github.com/kevinveenbirkenbach/package-manager/issues/127)
+- Base `718473afc722993518315c3ec25942966e390a64` (upstream main). Maintainer reported a real failed CI run on a Nix binary-cache timeout. Live issue header and timeline showed no assignee, claim, or linked fix before and after the work. Open PRs #119 (Nix action dependency bump) and #125 (release workflow, takes over #119) do not change the retry helper; issue-number, cache and helper-name searches found no competing fix. The repository has written [agent contribution guidance](https://github.com/kevinveenbirkenbach/package-manager/blob/main/AGENTS.md) and [recently merged disclosed AI-assisted outside work](https://github.com/kevinveenbirkenbach/package-manager/pull/112). Used a separate detached Git worktree; no installed pkgmgr or main checkout was changed.
+- Reproduced with the existing real launcher test harness and a stub Nix executable: a cache `.narinfo` timeout or `.nar.zst` broken connection exits immediately. Extend the existing shell retry helper to retry the final Nix cache-object download error only for transient cURL codes 7, 28, 55 and 56, at most three times (2/5/10 seconds); preserve the existing GitHub rate-limit path and original exit status. A permanent error, unrelated URL, or later builder failure still exits at once. The Python installer retry implementation was not changed; this targets the shell path named in the issue.
+- Python 3.12.16. Final regression suite `python -m unittest tests.unit.scripts.test_launcher`: **3 failed, 11 passed on pristine base with the new tests; 14 passed after**. Combined with existing Python Nix retry tests: **16 passed**. Ruff 0.17.8 lint/format, ShellCheck 0.12.0 for both affected scripts, Bash syntax, diff and forward/reverse patch checks passed.
+- Broader `PYTHONPATH=src python -m unittest discover -s tests/unit/scripts -t .`: 81 tests ran, with one class setup error because `rsync` is missing. Pristine base ran 75 tests with the identical setup error. Actual Nix/container CI and full suite were not run; no claim that real network or all cross-platform tests are verified.
+- Code-only handoff: [package-manager-issue-127.patch](./package-manager-issue-127.patch) (6,880 bytes, SHA-256 `ad2bb6e84ceac816c935106c080fa6137e723e9220bccd01d5d0f9200b7d3d67`), status-branch patch commit `5306db72af5838053bbed8ffb2610574d6d53e17`. Exact file read-back verified. No accessible existing fork found; no upstream PR, issue or comment posted. ChatGPT Dot-generated; not personally reviewed by Aditya.
+
 ### Brig — [#478](https://github.com/brig-sh/brig/issues/478)
 - Base: `d132d6c5ae5edc18fa57686e8fe3267ce38884fb` (upstream main). Confirmed P1 bug reported and reproduced by a project member; live issue header/timeline had no assignee, contributor claim or competing PR. Live PR search for `agent rm` found no open PRs. Brig's [AI policy](https://github.com/brig-sh/brig/blob/main/AI_POLICY.md) explicitly welcomes agentic contributions, subject to verification and human review.
 - Reproduced the misleading final error when `brig agent rm <name> -y` targets invalid profile files. The issue allows either deletion or naming the files to be removed. The draft takes the conservative latter approach: records unusable filenames during registry load and names exact matching paths in the CLI error rather than guessing a malformed profile's identity or bypassing the existing sandbox/removal guard. It never deletes malformed files automatically.
@@ -98,6 +105,8 @@ Updated 2026-12-28 03:02 IST by ChatGPT Dot (AI assistant, not a human-authored 
 - Read-only check 2026-12-27 23:02 IST: another contributor opened [PR #5677](https://github.com/huggingface/huggingface_hub/pull/5677), explicitly fixing #5676 (missing `sys.stderr`). Avoid a duplicate submission of the existing Claude draft while this PR is open. Dot did not contact Claude or modify any upstream page or branch.
 
 ## Needs Aditya
+
+- **package-manager:** personally review and understand #127, verify the real Nix/container checks in a suitable environment and disclose Dot assistance; recheck competing work before any submission. No approval to open a PR has been given.
 
 - **Sphinx:** personally review and understand the #13904 patch, verify remaining checks in a suitable environment and disclose AI assistance. Sphinx requires the human contributor to submit any PR themselves; Dot must not submit one.
 
