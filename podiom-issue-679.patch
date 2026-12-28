@@ -1,0 +1,105 @@
+diff --git a/cmd/podiom/token_usage_test.go b/cmd/podiom/token_usage_test.go
+index 5284e3e..55884c6 100644
+--- a/cmd/podiom/token_usage_test.go
++++ b/cmd/podiom/token_usage_test.go
+@@ -1,6 +1,7 @@
+ package main
+ 
+ import (
++	"slices"
+ 	"strings"
+ 	"testing"
+ 
+@@ -139,6 +140,51 @@ func TestAggregateByModel(t *testing.T) {
+ 	}
+ }
+ 
++func TestAggregateTokenUsageTies(t *testing.T) {
++	sessions := []store.Session{
++		{AgentName: "zulu", Usage: store.SessionUsage{InputTokens: 5}},
++		{AgentName: "alpha", Usage: store.SessionUsage{InputTokens: 3}},
++		{AgentName: "alpha", Usage: store.SessionUsage{OutputTokens: 2}},
++		{AgentName: "top", Usage: store.SessionUsage{InputTokens: 10}},
++		{AgentName: "empty"},
++		{},
++	}
++	want := []string{"top", "alpha", "zulu", "(none)", "empty"}
++	// A different map iteration order must not affect the result.
++	for range 100 {
++		var names []string
++		for _, stat := range aggregateTokenUsage(sessions).ByAgent {
++			names = append(names, stat.Agent)
++		}
++		if !slices.Equal(names, want) {
++			t.Fatalf("agents = %v, want %v", names, want)
++		}
++	}
++}
++
++func TestAggregateByModelTies(t *testing.T) {
++	sessions := []store.Session{
++		{Model: "zulu", Usage: store.SessionUsage{InputTokens: 5}},
++		{Model: "alpha", Usage: store.SessionUsage{InputTokens: 3}},
++		{Model: "alpha", Usage: store.SessionUsage{OutputTokens: 2}},
++		{Model: "top", Usage: store.SessionUsage{InputTokens: 10}},
++		{Model: "empty"},
++		{},
++	}
++	want := []ModelTokenStats{
++		{Model: "top", Total: 10},
++		{Model: "alpha", Total: 5},
++		{Model: "zulu", Total: 5},
++		{Model: "(default)", Total: 0},
++		{Model: "empty", Total: 0},
++	}
++	for range 100 {
++		if got := aggregateByModel(sessions); !slices.Equal(got, want) {
++			t.Fatalf("models = %v, want %v", got, want)
++		}
++	}
++}
++
+ func TestFormatTokenCount(t *testing.T) {
+ 	tests := []struct {
+ 		name string
+diff --git a/cmd/podiom/usage.go b/cmd/podiom/usage.go
+index bd57d8a..5aaf04c 100644
+--- a/cmd/podiom/usage.go
++++ b/cmd/podiom/usage.go
+@@ -235,7 +235,11 @@ func aggregateTokenUsage(sessions []store.Session) TokenStats {
+ 		agents = append(agents, *a)
+ 	}
+ 	sort.Slice(agents, func(i, j int) bool {
+-		return agents[i].Usage.Total() > agents[j].Usage.Total()
++		left, right := agents[i].Usage.Total(), agents[j].Usage.Total()
++		if left == right {
++			return agents[i].Agent < agents[j].Agent
++		}
++		return left > right
+ 	})
+ 
+ 	return TokenStats{
+@@ -260,6 +264,9 @@ func aggregateByModel(sessions []store.Session) []ModelTokenStats {
+ 		models = append(models, ModelTokenStats{Model: m, Total: t})
+ 	}
+ 	sort.Slice(models, func(i, j int) bool {
++		if models[i].Total == models[j].Total {
++			return models[i].Model < models[j].Model
++		}
+ 		return models[i].Total > models[j].Total
+ 	})
+ 	return models
+diff --git a/docs/cli.md b/docs/cli.md
+index eadf858..f4cbbea 100644
+--- a/docs/cli.md
++++ b/docs/cli.md
+@@ -236,7 +236,8 @@ TOTAL     59        2.4M     547.4K   50.0K    10.0K    3.0M
+ ```
+ 
+ With `--agent`, displays detailed breakdown for that agent including per-model
+-usage.
++usage. Agent and model rows are sorted by total tokens, highest first,
++then by name in ascending order when totals are equal.
+ 
+ ### `podiom onboard` / `podiom setup`
+ 
